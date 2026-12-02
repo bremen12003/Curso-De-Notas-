@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>VERSATILIDAD MUSICAL</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body{background:#0a0c10;margin:0;font-family:Inter,sans-serif;overscroll-behavior:none}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;width:100%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;background:#2a2e3a;border-radius:999px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;margin-top:-7px;cursor:pointer;border:2px solid #0b0d12}
+.slider-cyan::-webkit-slider-thumb{background:#22d3ee;box-shadow:0 0 0 4px rgba(34,211,238,0.18),0 0 12px rgba(34,211,238,0.6)}
+.slider-orange::-webkit-slider-thumb{background:#fb923c;box-shadow:0 0 0 4px rgba(251,146,60,0.18),0 0 12px rgba(251,146,60,0.6)}
+canvas{touch-action:none}
+    /* ===== ACTIVACION (mismo metodo que Convertidor): prueba de 24 h + clave por dispositivo ===== */
+    #trial-banner{position:fixed;top:0;left:0;right:0;height:26px;line-height:26px;z-index:9998;background:linear-gradient(90deg,#c8f03a,#ffd700);color:#0a0a0a;font-size:11px;font-weight:900;text-align:center;display:none;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5);touch-action:manipulation}
+    #trial-banner.visible{display:block}
+    body.trial-on{padding-top:26px}
+    body.trial-on > div.h-\[100dvh\]{height:calc(100dvh - 26px)}
+    #lock-screen{position:fixed;top:0;left:0;width:100%;height:100%;z-index:99999;background:rgba(0,0,0,0.95);display:none;flex-direction:column;align-items:center;justify-content:center;padding:18px;touch-action:auto;overflow-y:auto}
+    #lock-screen.visible{display:flex}
+    #lock-screen, #lock-screen *{user-select:text;-webkit-user-select:text}
+    .lock-card{background:#121212;border:2px solid #c8f03a;border-radius:16px;padding:20px 16px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px}
+    .lock-card h2{font-size:15px;color:#c8f03a;text-align:center;text-transform:uppercase}
+    .lock-card p{font-size:10px;color:#888;text-align:center}
+    .lock-id-box{background:#0a0a0a;border:1px dashed #333;border-radius:10px;padding:10px;text-align:center}
+    .lock-id-box .lbl{font-size:8px;color:#666;text-transform:uppercase}
+    .lock-id-box .val{font-size:12px;color:#33ff88;font-weight:800;font-family:monospace;word-break:break-all;margin-top:4px}
+    .lock-input{background:#0a0a0a;border:1px solid #333;border-radius:8px;color:#e8e8e8;padding:10px;font-family:monospace;font-size:12px;text-transform:uppercase;min-width:0}
+    .btn-lock{background:#c8f03a;color:#0a0a0a;border:none;border-radius:10px;padding:12px;font-weight:900;font-size:13px;font-family:inherit;cursor:pointer;width:100%}
+    .btn-lock.small{padding:8px;font-size:11px}
+    .qr-box{display:flex;justify-content:center;background:#fff;border-radius:10px;padding:6px;align-self:center}
+    .qr-box svg{width:150px;height:150px;display:block}
+    .btn-lock.secondary{background:#1a1a1a;color:#bbb;border:1px solid #444}
+</style>
+</head>
+<body class="flex justify-center">
+<div id="trial-banner" onclick="mostrarActivacion()">&#9203; MODO PRUEBA: Cargando... (Toca para activar)</div>
+<div id="lock-screen">
+  <div class="lock-card">
+    <h2>&#128274; Activación Requerida</h2>
+    <p>¿Quieres activar ahora? Envía tu ID para recibir tu clave de acceso permanente.</p>
+    <div class="lock-id-box"><div class="lbl">ID de tu dispositivo</div><div class="val" id="device-id-display">---</div></div>
+    <button class="btn-lock small" onclick="copiarID()">&#128203; Copiar ID</button>
+    <div class="qr-box" id="qr-id-container"></div>
+    <p style="font-size:9px;color:#666;text-align:center;margin:-4px 0 0">Manda este ID (o que te escaneen el QR) para recibir tu clave</p>
+    <div style="display:flex;gap:8px">
+      <input id="license-input" class="lock-input" placeholder="Pega tu clave aquí" style="flex:1" />
+      <button class="btn-lock small" style="width:auto;white-space:nowrap" onclick="pegarClave()">&#128203; Pegar</button>
+    </div>
+    <button class="btn-lock" onclick="activar()">&#9989; Activar App</button>
+    <button class="btn-lock secondary" id="btn-continuar-prueba" onclick="cerrarActivacion()">&#8592; CONTINUAR PRUEBA</button>
+    <p id="lock-msg" style="font-size:10px;color:#ff3355;text-align:center;min-height:14px"></p>
+  </div>
+</div>
+
+<div class="w-full max-w-[520px] h-[100dvh] bg-[#0f1118] border-x border-[#1e222e] flex flex-col overflow-hidden">
+<header class="h-[58px] shrink-0 flex flex-col items-center justify-center border-b border-[#1e222e]">
+<h1 class="text-[16px] font-bold tracking-[0.12em] text-[#e2e8f0]">VERSATILIDAD MUSICAL</h1>
+<div class="flex items-center gap-2 mt-[1px]">
+<button id="tabBtnLoop" class="text-[clamp(10px,3.1vw,12px)] font-bold tracking-[0.06em] px-2 py-1 border-b-2 text-[#00ff88] border-[#00ff88]">CREADOR DE LOOP</button>
+<button id="tabBtnTono" class="text-[clamp(10px,3.1vw,12px)] font-bold tracking-[0.06em] px-2 py-1 border-b-2 text-[#4b5266] border-transparent">CAMBIAR TONO</button>
+<button id="tabBtnSamples" class="text-[clamp(10px,3.1vw,12px)] font-bold tracking-[0.06em] px-2 py-1 border-b-2 text-[#4b5266] border-transparent">SAMPLES</button>
+</div>
+</header>
+<div id="tabLoop" class="flex-1 flex flex-col px-3 py-2 gap-2 overflow-hidden">
+<div class="relative w-full h-[130px] shrink-0 rounded-[12px] overflow-hidden bg-[#13151c] border border-[#222636]">
+<canvas id="wave" class="w-full h-full"></canvas>
+</div>
+<div class="grid grid-cols-2 gap-2 shrink-0">
+<button id="btnSonar" class="h-[44px] rounded-[12px] bg-[#16a34a] text-white font-bold text-[12px]">SONAR</button>
+<button id="btnParar" class="h-[44px] rounded-[12px] bg-[#dc2626] text-white font-bold text-[12px]">PARAR</button>
+</div>
+<div class="shrink-0 flex flex-col gap-2 py-1">
+<div class="flex items-center gap-3"><span class="w-[90px] text-[10px] font-bold text-[#22d3ee]">INICIO LOOP</span><span id="lblInicio" class="text-[11px] font-mono font-bold text-[#22d3ee] w-[38px]">16%</span><input id="rngInicio" type="range" min="0" max="100" step="0.5" value="16" class="slider-cyan"></div>
+<div class="flex items-center gap-3"><span class="w-[90px] text-[10px] font-bold text-[#fb923c]">FIN LOOP</span><span id="lblFin" class="text-[11px] font-mono font-bold text-[#fb923c] w-[38px]">62%</span><input id="rngFin" type="range" min="0" max="100" step="0.5" value="62" class="slider-orange"></div>
+</div>
+<div class="flex-1 min-h-0 flex flex-col">
+<div class="shrink-0 text-[10px] font-bold tracking-[0.1em] text-[#3a3f4f] mb-1">MODO LOOP - 18 PRESETS</div>
+<div id="modos" class="grid grid-cols-3 gap-1.5 flex-1 min-h-0" style="grid-auto-rows:minmax(0,32px);align-content:start"></div>
+</div>
+<div class="mt-auto shrink-0 flex flex-col gap-2 pb-1">
+<div class="grid grid-cols-2 gap-2">
+<button id="btnCargar" class="h-[44px] rounded-[12px] bg-[#2563eb] text-white font-bold text-[12px]">CARGAR WAV</button>
+<button id="btnCortar" class="h-[44px] rounded-[12px] bg-[#7c3aed] text-white font-bold text-[12px]">CORTAR</button>
+</div>
+<div class="grid grid-cols-2 gap-2">
+<button id="btnGuardar" class="h-[40px] rounded-[12px] bg-[#1f2937] border border-[#2a2e3a] text-[#e2e8f0] font-bold text-[11px]">GUARDAR WAV</button>
+<button id="btnReset" class="h-[40px] rounded-[12px] bg-[#1f2937] border border-[#2a2e3a] text-[#e2e8f0] font-bold text-[11px]">RESET LOOP</button>
+</div>
+<button id="btnLimpiar" class="w-full h-[44px] rounded-[12px] bg-[#991b1b] text-white font-bold text-[12px]">LIMPIAR TODO</button>
+</div>
+</div>
+<div id="tabTono" class="flex-1 flex flex-col px-3 py-2 gap-2 overflow-hidden" style="display:none">
+<div class="relative w-full h-[130px] shrink-0 rounded-[12px] overflow-hidden bg-[#13151c] border border-[#222636]">
+<canvas id="waveT" class="w-full h-full"></canvas>
+</div>
+<div class="grid grid-cols-2 gap-2 shrink-0">
+<button id="btnSonarT" class="h-[44px] rounded-[12px] bg-[#16a34a] text-white font-bold text-[12px]">SONAR</button>
+<button id="btnPararT" class="h-[44px] rounded-[12px] bg-[#dc2626] text-white font-bold text-[12px]">PARAR</button>
+</div>
+<div class="shrink-0 flex items-center gap-2">
+<span class="text-[10px] font-bold text-[#22d3ee]">NOTA RAÍZ</span>
+<select id="raizNota" class="h-[30px] rounded-[8px] bg-[#1a1d27] border border-[#2a2e3a] text-[#e2e8f0] text-[11px] font-bold px-1"></select>
+<select id="raizOct" class="h-[30px] rounded-[8px] bg-[#1a1d27] border border-[#2a2e3a] text-[#e2e8f0] text-[11px] font-bold px-1"></select>
+<span id="lblTono" class="ml-auto text-[11px] font-mono font-bold text-[#fb923c]"></span>
+</div>
+<div id="tonos" class="grid grid-cols-7 gap-1.5 flex-1 min-h-0" style="grid-auto-rows:minmax(0,32px);align-content:start"></div>
+<div class="mt-auto shrink-0 flex flex-col gap-2 pb-1">
+<div class="flex gap-2">
+<input id="nombreT" type="text" maxlength="60" autocomplete="off" placeholder="NOMBRE DE LA MUESTRA" class="flex-1 min-w-0 h-[40px] rounded-[12px] bg-[#13151c] border border-[#222636] text-[#e2e8f0] text-[12px] font-bold px-3 outline-none">
+<button id="btnNotaT" class="w-[76px] h-[40px] rounded-[12px] border border-[#2a2e3a] font-bold text-[10px]">+ NOTA</button>
+</div>
+<div id="lblArchivo" class="text-[10px] font-mono text-[#9aa0b2] text-center truncate"></div>
+<button id="btnGuardarT" class="w-full h-[44px] rounded-[12px] bg-[#2563eb] text-white font-bold text-[12px]">GUARDAR MUESTRA</button>
+</div>
+</div>
+<div id="tabSamples" class="flex-1 min-h-0 relative" style="display:none"></div>
+<div id="toast" class="px-3 py-2 rounded-[10px] bg-[#1f2937] border border-[#2a2e3a] text-[#e2e8f0] text-[11px] font-bold text-center" style="display:none;position:fixed;left:50%;bottom:14px;transform:translateX(-50%);max-width:92%;z-index:50"></div>
+<input id="fileIn" type="file" accept=".wav,.mp3,.ogg,audio/*" class="hidden">
+</div>
+<script>
+let audioCtx=null, buffer=null, source=null, startTime=0, isPlaying=false, raf=null;
+let zoom=1, offset=0, isDragging=false, lastX=0, touchStartDist=0, touchStartZoom=1;
+let draggingMarker=null; // 'S' o 'E'
+let inicio=16, fin=62, modo='ADELANTE';
+let gainNode=null, playP=null, startOff=0; // reproduccion: plan del preset activo
+const modosList=["ADELANTE","PING PONG","UNA VEZ","FUNDIDO 12","FUNDIDO 35","REVERSO","CRUCE CERO","FASE","FUNDIDO 100","SOSTENIDO","FINO",
+  "MITAD 1","MITAD 2","TARTAMUDEO","PONG PING","ALEATORIO","OCTAVA -1","OCTAVA +1"];
+const canvas=document.getElementById('wave'); const ctx2d=canvas.getContext('2d');
+const lblI=document.getElementById('lblInicio'), lblF=document.getElementById('lblFin');
+const rngI=document.getElementById('rngInicio'), rngF=document.getElementById('rngFin');
+function getCtx(){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); return audioCtx; }
+// ----- dibujo comun de la onda (pestañas LOOP y TONO) -----
+function prepararLienzo(cv,c){
+  const rect=cv.getBoundingClientRect(); if(!rect.width) return null; const dpr=window.devicePixelRatio||1;
+  cv.width=rect.width*dpr; cv.height=rect.height*dpr; c.setTransform(dpr,0,0,dpr,0,0);
+  const W=rect.width, H=rect.height;
+  c.fillStyle='#13151c'; c.fillRect(0,0,W,H); c.strokeStyle='#222636'; c.strokeRect(0.5,0.5,W-1,H-1);
+  return {W:W,H:H};
+}
+function sombrearLoop(c,bx,ex,H){ if(bx!==null&&ex!==null){ c.fillStyle='rgba(34,197,94,0.22)'; c.fillRect(bx,0,ex-bx,H); } }
+function dibujarOnda(c,data,total,visibleStart,visibleLen,W,H){
+  c.beginPath(); c.strokeStyle='#4ade80'; c.lineWidth=1.2;
+  const step=Math.max(1,Math.floor(visibleLen/W/2));
+  for(let x=0;x<W;x++){ const idx=Math.floor(visibleStart+x/W*visibleLen); let min=1,max=-1; for(let j=0;j<step;j++){ const v=data[Math.min(total-1,idx+j)]; if(v<min)min=v; if(v>max)max=v; } const y1=(0.5+min*0.42)*H, y2=(0.5+max*0.42)*H; if(x===0) c.moveTo(x,y1); c.lineTo(x,y1); c.lineTo(x,y2); }
+  c.stroke();
+}
+function dibujarMarcas(c,bx,ex,H){
+  const marca=(x,color,txt)=>{ c.strokeStyle=color; c.lineWidth=1.5; c.beginPath(); c.moveTo(x,0); c.lineTo(x,H); c.stroke(); c.fillStyle=color; c.fillRect(x-10,0,20,16); c.fillStyle='#000'; c.font='700 10px Inter'; c.textAlign='center'; c.fillText(txt,x,11); };
+  if(bx!==null) marca(bx,'#22d3ee','S');
+  if(ex!==null) marca(ex,'#fb923c','E');
+  if(bx!==null&&ex!==null&&ex>bx){ c.strokeStyle='#facc15'; c.lineWidth=1.2; c.setLineDash([4,4]); const mid=(bx+ex)/2; c.beginPath(); c.moveTo(bx,22); c.quadraticCurveTo(mid,-4,ex,22); c.stroke(); c.setLineDash([]); c.fillStyle='#facc15'; c.font='700 10px Inter'; c.textAlign='center'; c.fillText('LOOP',mid,14); }
+}
+function dibujarCursor(c,cx,H){ c.strokeStyle='rgba(255,255,255,0.9)'; c.lineWidth=1; c.beginPath(); c.moveTo(cx,0); c.lineTo(cx,H); c.stroke(); c.fillStyle='#fff'; c.beginPath(); c.arc(cx,H/2,3,0,Math.PI*2); c.fill(); }
+function draw(){
+  const L=prepararLienzo(canvas,ctx2d); if(!L||!buffer) return; const W=L.W, H=L.H;
+  const total=buffer.length, visibleLen=total/zoom, visibleStart=Math.floor(offset/100*total);
+  const startS=Math.floor(inicio/100*total), endS=Math.floor(fin/100*total);
+  function toX(s){ if(s<visibleStart||s>visibleStart+visibleLen) return null; return (s-visibleStart)/visibleLen*W; }
+  const bx=toX(startS), ex=toX(endS);
+  sombrearLoop(ctx2d,bx,ex,H);
+  dibujarOnda(ctx2d,buffer.getChannelData(0),total,visibleStart,visibleLen,W,H);
+  dibujarMarcas(ctx2d,bx,ex,H);
+  if(isPlaying && playP){
+    const cx=toX(Math.floor(posActual()/buffer.duration*total));
+    if(cx!==null) dibujarCursor(ctx2d,cx,H);
+  }
+}
+function renderModos(){
+  const cont=document.getElementById('modos'); cont.innerHTML='';
+  modosList.forEach(m=>{
+    const b=document.createElement('button');
+    b.textContent=m;
+    b.className=`h-full min-h-0 rounded-[8px] text-[8.5px] font-bold tracking-[0.05em] leading-tight ${m===modo?'bg-[#facc15] text-black':'bg-[#1a1d27] text-[#9aa0b2]'}`;
+    b.onclick=()=>{ modo=m; renderModos(); if(isPlaying && buffer) iniciar(posActual()); };   // cambia en vivo, sin parar el audio
+    cont.appendChild(b);
+  });
+}
+renderModos();
+function fijarLoop(i,f){ inicio=i; fin=f; rngI.value=i; rngF.value=f; lblI.textContent=Math.round(i)+'%'; lblF.textContent=Math.round(f)+'%'; }
+rngI.oninput=e=>{ inicio=Math.min(parseFloat(e.target.value), fin-1); lblI.textContent=Math.round(inicio)+'%'; draw(); };
+rngF.oninput=e=>{ fin=Math.max(parseFloat(e.target.value), inicio+1); lblF.textContent=Math.round(fin)+'%'; draw(); };
+document.getElementById('btnCargar').onclick=()=>document.getElementById('fileIn').click();
+document.getElementById('fileIn').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; const arr=await f.arrayBuffer(); const ctx=getCtx(); await ctx.resume(); buffer=await ctx.decodeAudioData(arr); zoom=1; offset=0; draw(); };
+// ===== PRESETS (todos activos; se pueden cambiar en vivo mientras suena) =====
+const tasas={"OCTAVA -1":0.5,"OCTAVA +1":2};
+const XF={"FUNDIDO 12":12,"FUNDIDO 35":35,"FUNDIDO 100":100};
+function segsNuevo(m,a,b){
+  const L=b-a, h=a+(L>>1); let list=null, fade=true;
+  if(m==="MITAD 1") list=[{a:a,b:h}];
+  else if(m==="MITAD 2") list=[{a:h,b:b}];
+  else if(m==="TARTAMUDEO") list=[{a:a,b:a+Math.max(1,L>>3)}];
+  else if(m==="PONG PING"){ list=[{a:a,b:b,rev:true},{a:a,b:b}]; fade=false; }
+  else if(m==="ALEATORIO"){
+    const n=8, q=Math.floor(L/n); const idx=[...Array(n).keys()];
+    for(let i=n-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [idx[i],idx[j]]=[idx[j],idx[i]]; }
+    list=idx.map(i=>({a:a+i*q,b:a+(i+1)*q}));
+  }
+  if(!list) return null;
+  list=list.filter(s=>s.b>s.a); if(!list.length) return null;
+  return {list:list,fade:fade};
+}
+function renderSegs(ctx,seg,B){
+  B=B||buffer; const sr=B.sampleRate, nch=B.numberOfChannels; let len=0; seg.list.forEach(s=>len+=s.b-s.a);
+  const nb=ctx.createBuffer(nch,len,sr);
+  for(let ch=0;ch<nch;ch++){
+    const src=B.getChannelData(ch), dst=nb.getChannelData(ch); let pos=0;
+    seg.list.forEach(s=>{
+      const l=s.b-s.a, f=seg.fade?Math.min(96,l>>2):0;
+      for(let i=0;i<l;i++){ let v=s.rev?src[s.b-1-i]:src[s.a+i]; if(i<f) v*=i/f; else if(i>=l-f) v*=(l-1-i)/f; dst[pos+i]=v; }
+      pos+=l;
+    });
+  }
+  return nb;
+}
+function copiaBuf(ctx,B){ B=B||buffer; const nb=ctx.createBuffer(B.numberOfChannels,B.length,B.sampleRate); for(let c=0;c<B.numberOfChannels;c++) nb.getChannelData(c).set(B.getChannelData(c)); return nb; }
+// FUNDIDO / FINO: mezcla el final del loop con el audio que hay justo antes del inicio -> la union queda continua
+function aplicarXfade(nb,S,E,Xdes){
+  const L=E-S, X=Math.min(Xdes,S,L); if(X<2) return;
+  for(let c=0;c<nb.numberOfChannels;c++){ const d=nb.getChannelData(c);
+    for(let i=0;i<X;i++){ const idx=E-X+i, t=(i+1)/X, g1=Math.cos(t*Math.PI/2), g2=Math.sin(t*Math.PI/2); d[idx]=d[idx]*g1+d[idx-L]*g2; } }
+}
+// CRUCE CERO: mueve el punto al cruce por cero (subiendo) mas cercano
+function cercaCero(chs,idx,win){
+  const n=chs[0].length, lo=Math.max(1,idx-win), hi=Math.min(n-1,idx+win); let best=idx, bd=1e9;
+  const mono=i=>{ let v=0; for(let c=0;c<chs.length;c++) v+=chs[c][i]; return v; };
+  for(let i=lo;i<=hi;i++){ if(mono(i-1)<=0&&mono(i)>0){ const d=Math.abs(i-idx); if(d<bd){ bd=d; best=i; } } }
+  return best;
+}
+// FASE: inicio en cruce por cero + final movido para que la onda previa al final tenga la misma fase que la previa al inicio
+function ajustarFase(chs,S,E,M0,sr0){
+  const sr=sr0||buffer.sampleRate, M=Math.min(M0||1024,S), W=Math.floor(sr*0.05); if(M<64) return E;
+  const lo=Math.max(S+M,E-W), hi=Math.min(chs[0].length,E+W); if(hi<lo) return E;
+  let aa=0; for(let k=0;k<M;k+=2) for(let c=0;c<chs.length;c++){ const v=chs[c][S-M+k]; aa+=v*v; }
+  if(aa<1e-12) return E;
+  const cc=new Float32Array(hi-lo+1); let mx=-2;
+  for(let e=lo;e<=hi;e++){
+    let ab=0, bb=0;
+    for(let k=0;k<M;k+=2) for(let c=0;c<chs.length;c++){ const x=chs[c][S-M+k], y=chs[c][e-M+k]; ab+=x*y; bb+=y*y; }
+    const v=bb>1e-12?ab/Math.sqrt(aa*bb):-1;      // correlacion normalizada (ignora la caida de volumen)
+    cc[e-lo]=v; if(v>mx) mx=v;
+  }
+  let best=E, bd=1e9;                              // entre los puntos casi igual de buenos, el mas cercano al final original
+  for(let e=lo;e<=hi;e++){ if(cc[e-lo]>=mx-0.02){ const d=Math.abs(e-E); if(d<bd){ bd=d; best=e; } } }
+  return best;
+}
+// SOSTENIDO: nivela el volumen dentro del loop (sin caida) para que el sonido se sostenga
+function aplanar(nb,S,E){
+  const sr=nb.sampleRate, nch=nb.numberOfChannels, W=Math.max(64,Math.floor(sr*0.03)), L=E-S, n=Math.max(2,Math.ceil(L/W));
+  const env=new Float64Array(n);
+  for(let k=0;k<n;k++){ const a=S+k*W, b=Math.min(E,a+W); let sm=0,cnt=0; for(let c=0;c<nch;c++){ const d=nb.getChannelData(c); for(let i=a;i<b;i++){ sm+=d[i]*d[i]; cnt++; } } env[k]=cnt?Math.sqrt(sm/cnt):0; }
+  let ref=0; const rc=Math.min(2,n); for(let k=0;k<rc;k++) ref+=env[k]; ref/=rc; if(ref<1e-5) return;
+  const g=new Float64Array(n); for(let k=0;k<n;k++) g[k]=Math.max(0.25,Math.min(4,ref/Math.max(env[k],1e-5)));
+  for(let q=0;q<2;q++){ const t=g.slice(); for(let k=0;k<n;k++) g[k]=(t[Math.max(0,k-1)]+t[k]+t[Math.min(n-1,k+1)])/3; }
+  for(let c=0;c<nch;c++){ const d=nb.getChannelData(c); for(let i=S;i<E;i++){ const pos=(i-S)/W-0.5, k0=Math.max(0,Math.min(n-1,Math.floor(pos))), k1=Math.min(n-1,k0+1), f=Math.max(0,Math.min(1,pos-k0)); d[i]*=g[k0]*(1-f)+g[k1]*f; } }
+}
+// Arma el "plan" de reproduccion del preset: buffer a sonar, puntos de loop, velocidad y como mapear la posicion al archivo original
+function armarModo(ctx,m,B){
+  B=B||buffer;   // B = audio a procesar (la muestra original, o la ya transpuesta en CAMBIAR TONO)
+  const sr=B.sampleRate, total=B.length, nch=B.numberOfChannels;
+  const chs=[]; for(let c=0;c<nch;c++) chs.push(B.getChannelData(c));
+  let S=Math.floor(inicio/100*total), E=Math.floor(fin/100*total);
+  const S0=S, E0=E;
+  if(m==='CRUCE CERO'){ S=cercaCero(chs,S,2205); E=cercaCero(chs,E,2205); }
+  else if(m==='FASE'){ S=cercaCero(chs,S,2205); E=ajustarFase(chs,S,E,0,sr); }
+  if(E<=S+1){ S=S0; E=E0; }
+  const L=E-S, sT=S/sr, eT=E/sr;
+  const P={buf:B,loop:m!=='UNA VEZ',rate:1,ls:sT,le:eT,orig:p=>p,off:c=>c};
+  const seg=segsNuevo(m,S,E);
+  if(m==='REVERSO'){
+    const nb=ctx.createBuffer(nch,L,sr);
+    for(let c=0;c<nch;c++){ const src=chs[c].subarray(S,E), dst=nb.getChannelData(c); for(let i=0;i<L;i++) dst[i]=src[L-1-i]; }
+    P.buf=nb; P.ls=0; P.le=nb.duration; P.orig=p=>eT-p;
+    P.off=c=>Math.max(0,Math.min(nb.duration-0.001,eT-Math.max(sT,Math.min(eT,c))));
+  } else if(m==='PING PONG' && L>=8){
+    const R=L-2, nb=ctx.createBuffer(nch,E+R,sr);        // [0..E) + region al reves: adelante y atras sin perder el ataque
+    for(let c=0;c<nch;c++){ const d=nb.getChannelData(c); d.set(chs[c].subarray(0,E),0); for(let i=0;i<R;i++) d[E+i]=chs[c][E-2-i]; }
+    P.buf=nb; P.ls=sT; P.le=nb.duration;
+    P.orig=p=>{ const q=p*sr; return q<E?p:(E-2-(q-E))/sr; };
+    P.off=c=>c<eT?c:sT;
+  } else if(seg){
+    const nb=renderSegs(ctx,seg,B);
+    P.buf=nb; P.ls=0; P.le=nb.duration;
+    P.orig=p=>{ const q=p*sr; let acc=0; for(const s of seg.list){ const l=s.b-s.a; if(q<acc+l){ const o=q-acc; return (s.rev?s.b-o:s.a+o)/sr; } acc+=l; } return eT; };
+    P.off=c=>{ const cs=c*sr; let acc=0; for(const s of seg.list){ const l=s.b-s.a; if(cs>=s.a&&cs<s.b) return (acc+(s.rev?s.b-cs:cs-s.a))/sr; acc+=l; } return 0; };
+  } else if(tasas[m]){
+    P.rate=tasas[m];
+  } else if(XF[m]){
+    const nb=copiaBuf(ctx,B); aplicarXfade(nb,S,E,Math.floor(L*XF[m]/100)); P.buf=nb;
+  } else if(m==='FINO'){
+    const nb=copiaBuf(ctx,B); aplicarXfade(nb,S,E,Math.floor(sr*0.008)); P.buf=nb;
+  } else if(m==='SOSTENIDO'){
+    const nb=copiaBuf(ctx,B); aplanar(nb,S,E); aplicarXfade(nb,S,E,Math.floor(L*0.12)); P.buf=nb;
+  } else if(B.transpuesto && m==='ADELANTE'){
+    // muestra transpuesta + ADELANTE: la union ya no cuadra tras el cambio de tono -> se ajusta la fase del final y se funde
+    const E2=ajustarFase(chs,S,E,2048,sr), L2=E2-S;
+    if(L2>=8){ const nb=copiaBuf(ctx,B); aplicarXfade(nb,S,E2,Math.max(Math.floor(L2*0.12),Math.floor(sr*0.03))); P.buf=nb; P.le=E2/sr; }
+  }
+  return P;
+}
+// posicion actual (segundos) en el archivo original, para el cursor y para cambiar de preset sin saltos
+function posActual(){
+  if(!playP) return 0; const P=playP;
+  const bt=startOff+(getCtx().currentTime-startTime)*P.rate; let p=bt;
+  if(P.loop && P.le>P.ls){ if(bt>=P.le) p=P.ls+((bt-P.le)%(P.le-P.ls)); }
+  else p=Math.min(bt,P.buf.duration);
+  return P.orig(p);
+}
+function detener(){ if(source){ try{source.stop();}catch{} source=null; } isPlaying=false; cancelAnimationFrame(raf); draw(); }
+// desde=null -> arranca de cero; desde=segundos -> continua desde esa posicion con fundido cruzado (sin cortar el sonido)
+async function iniciar(desde){
+  if(!buffer) return; const ctx=getCtx(); await ctx.resume();
+  const P=armarModo(ctx,modo);
+  let off=0; if(desde!=null) off=Math.max(0,Math.min(P.off(desde),P.buf.duration-0.001));
+  const s=ctx.createBufferSource(); s.buffer=P.buf; const g=ctx.createGain(); s.connect(g); g.connect(ctx.destination);
+  s.playbackRate.value=P.rate;
+  if(P.loop && P.le>P.ls){ s.loop=true; s.loopStart=P.ls; s.loopEnd=P.le; }
+  const now=ctx.currentTime, old=source, oldG=gainNode;
+  if(old && oldG){
+    const FT=0.03; g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(1,now+FT);
+    try{ oldG.gain.cancelScheduledValues(now); oldG.gain.setValueAtTime(oldG.gain.value,now); oldG.gain.linearRampToValueAtTime(0,now+FT); old.stop(now+FT+0.01); }catch(e){}
+  }
+  s.start(now,off);
+  source=s; gainNode=g; playP=P; startOff=off; startTime=now; isPlaying=true;
+  cancelAnimationFrame(raf); (function loop(){ draw(); if(isPlaying) raf=requestAnimationFrame(loop); })();
+}
+document.getElementById('btnSonar').onclick=async()=>{ if(!buffer) return; detener(); await iniciar(null); };
+document.getElementById('btnParar').onclick=detener;
+document.getElementById('btnCortar').onclick=()=>{
+  if(!buffer) return; const ctx=getCtx(); const total=buffer.length; detener();
+
+  // CORTAR = elimina lo seleccionado (S -> E) y une lo que queda (antes conservaba S->E y borraba el resto)
+  const startSample = Math.floor((inicio/100) * total);
+  const endSample = Math.floor((fin/100) * total);
+  if(endSample <= startSample) return;
+
+  const izq = startSample, der = total - endSample;   // lo que queda a cada lado
+  if(izq + der <= 0) return;                          // seleccionaste todo: nada que conservar
+  const N = Math.min(Math.floor(buffer.sampleRate*0.005), izq, der); // mini crossfade 5ms en la union (sin click)
+  const newLen = izq + der - N;
+
+  const newBuf = ctx.createBuffer(buffer.numberOfChannels, newLen, buffer.sampleRate);
+  for(let ch=0; ch<buffer.numberOfChannels; ch++){
+    const src = buffer.getChannelData(ch);
+    const dst = newBuf.getChannelData(ch);
+    dst.set(src.subarray(0, izq-N), 0);
+    for(let i=0;i<N;i++){ const t=(i+0.5)/N; dst[izq-N+i] = src[izq-N+i]*(1-t) + src[endSample+i]*t; }
+    dst.set(src.subarray(endSample+N, total), izq);
+  }
+
+  buffer = newBuf;
+  fijarLoop(0,100);
+  zoom = 1; offset = 0;
+  draw();
+};
+document.getElementById('btnReset').onclick=()=>{ fijarLoop(16,62); zoom=1; offset=0; draw(); };
+document.getElementById('btnLimpiar').onclick=()=>{ detener(); buffer=null; zoom=1; offset=0; draw(); };
+document.getElementById('btnGuardar').onclick=()=>{ if(!buffer) return; const g=prepararGuardado(buffer); guardarArchivo(()=>wavBlob(g.buf,g.loop),'loop.wav'); };
+function getSampleFromX(clientX){
+  const rect=canvas.getBoundingClientRect();
+  const x=(clientX-rect.left)/rect.width; // 0-1 en visible
+  const total=buffer?buffer.length:0;
+  if(!total) return null;
+  const visibleLen=total/zoom;
+  const visibleStart=Math.floor(offset/100*total);
+  const sample=visibleStart + x*visibleLen;
+  return Math.max(0,Math.min(100, sample/total*100));
+}
+
+// decide si se toca la marca S, la E, o se arrastra la onda (umbral en px: mas grande para el dedo)
+function tocarOnda(cx,umbral){
+  const rect=canvas.getBoundingClientRect();
+  const total=buffer.length, visibleLen=total/zoom, visibleStart=Math.floor(offset/100*total);
+  const toX=s=>(s<visibleStart||s>visibleStart+visibleLen)?null:rect.left+(s-visibleStart)/visibleLen*rect.width;
+  const bx=toX(Math.floor(inicio/100*total)), ex=toX(Math.floor(fin/100*total));
+  if(bx!==null && Math.abs(cx-bx)<umbral){ draggingMarker='S'; }
+  else if(ex!==null && Math.abs(cx-ex)<umbral){ draggingMarker='E'; }
+  else { isDragging=true; lastX=cx; }
+}
+function moverMarcador(clientX){
+  const pct=getSampleFromX(clientX); if(pct===null) return;
+  if(draggingMarker==='S'){ inicio=Math.min(pct, fin-0.5); rngI.value=inicio; lblI.textContent=Math.round(inicio)+'%'; }
+  else { fin=Math.max(pct, inicio+0.5); rngF.value=fin; lblF.textContent=Math.round(fin)+'%'; }
+  draw();
+}
+function arrastrarOnda(cx){
+  offset+=(lastX-cx)/canvas.getBoundingClientRect().width*100/zoom;
+  offset=Math.max(0,Math.min(100-100/zoom,offset));
+  lastX=cx; draw();
+}
+
+canvas.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(!buffer){ return; }
+  if(e.touches.length===1){
+    tocarOnda(e.touches[0].clientX,28);
+  } else if(e.touches.length===2){
+    const dx=e.touches[0].clientX-e.touches[1].clientX, dy=e.touches[0].clientY-e.touches[1].clientY;
+    touchStartDist=Math.hypot(dx,dy); touchStartZoom=zoom;
+  }
+},{passive:false});
+
+canvas.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(!buffer) return;
+  if(e.touches.length===1){
+    if(draggingMarker) moverMarcador(e.touches[0].clientX);
+    else if(isDragging) arrastrarOnda(e.touches[0].clientX);
+  } else if(e.touches.length===2){
+    const dx=e.touches[0].clientX-e.touches[1].clientX, dy=e.touches[0].clientY-e.touches[1].clientY;
+    const dist=Math.hypot(dx,dy);
+    if(touchStartDist>0){ zoom=Math.max(1,Math.min(20,touchStartZoom*dist/touchStartDist)); draw(); }
+  }
+},{passive:false});
+
+canvas.addEventListener('touchend',e=>{ isDragging=false; draggingMarker=null; if(e.touches.length<2) touchStartDist=0; });
+
+canvas.addEventListener('mousedown',e=>{ if(!buffer) return; tocarOnda(e.clientX,18); });
+
+window.addEventListener('mousemove',e=>{
+  if(!buffer) return;
+  if(draggingMarker) moverMarcador(e.clientX);
+  else if(isDragging) arrastrarOnda(e.clientX);
+});
+window.addEventListener('mouseup',()=>{ isDragging=false; draggingMarker=null; });
+
+canvas.addEventListener('wheel',e=>{ e.preventDefault(); const d=e.deltaY>0?0.9:1.1; zoom=Math.max(1,Math.min(20,zoom*d)); draw(); },{passive:false});
+canvas.addEventListener('dblclick',()=>{ zoom=1; offset=0; draw(); });
+window.addEventListener('resize',draw); draw();
+
+// ===== CAMBIAR TONO: cambia el tono SIN cambiar la duracion (phase vocoder + remuestreo) =====
+const PV_N=4096;
+const pvFFT=(function(N){
+  const rev=new Uint32Array(N), bits=Math.round(Math.log2(N));
+  for(let i=0;i<N;i++){ let r=0,x=i; for(let b=0;b<bits;b++){ r=(r<<1)|(x&1); x>>=1; } rev[i]=r; }
+  const cs=new Float64Array(N/2), sn=new Float64Array(N/2);
+  for(let i=0;i<N/2;i++){ cs[i]=Math.cos(2*Math.PI*i/N); sn[i]=-Math.sin(2*Math.PI*i/N); }
+  return function(re,im,inv){
+    for(let i=0;i<N;i++){ const j=rev[i]; if(j>i){ let t=re[i]; re[i]=re[j]; re[j]=t; t=im[i]; im[i]=im[j]; im[j]=t; } }
+    for(let size=2;size<=N;size<<=1){
+      const h=size>>1, step=N/size;
+      for(let i=0;i<N;i+=size){
+        for(let j=0,k=0;j<h;j++,k+=step){
+          const wr=cs[k], wi=inv?-sn[k]:sn[k], a=i+j, b=a+h;
+          const tr=re[b]*wr-im[b]*wi, ti=re[b]*wi+im[b]*wr;
+          re[b]=re[a]-tr; im[b]=im[a]-ti; re[a]+=tr; im[a]+=ti;
+        }
+      }
+    }
+    if(inv){ for(let i=0;i<N;i++){ re[i]/=N; im[i]/=N; } }
+  };
+})(PV_N);
+const pvWin=(function(N){ const w=new Float64Array(N); for(let i=0;i<N;i++) w[i]=0.5-0.5*Math.cos(2*Math.PI*i/N); return w; })(PV_N);
+
+async function pitchShift(src,semis,onProg){
+  const N=PV_N, half=N>>1, r=Math.pow(2,semis/12), TP=2*Math.PI;
+  const Ha=r>=1?(N/4)/r:N/4, Hs=r>=1?N/4:(N/4)*r;          // saltos de analisis / sintesis (Hs/Ha = r)
+  const len=src.length, nch=src.numberOfChannels, sr=src.sampleRate;
+  const cutoff=Math.min(half,Math.floor(half/r));           // subir tono: quita lo que pasaria de Nyquist (sin aliasing)
+  const kStart=-Math.min(Math.ceil(half/Ha),Math.ceil(half/Hs));
+  const kEnd=Math.ceil(Math.min((len+half)/Ha,(len*r+half)/Hs))+1;
+  const padL=half-Math.round(kStart*Hs)+8;
+  const yLen=Math.round(kEnd*Hs)+half+padL+8;
+  const out=getCtx().createBuffer(nch,len,sr);
+  const re=new Float64Array(N), im=new Float64Array(N);
+  const mag=new Float64Array(half+1), ph=new Float64Array(half+1), prev=new Float64Array(half+1);
+  let syn=new Float64Array(half+1), nsyn=new Float64Array(half+1);
+  const pk=new Int32Array(half+1);
+  const y=new Float32Array(yLen), wa=new Float32Array(yLen);
+  const total=(kEnd-kStart+1)*nch; let done=0, lastY=performance.now(), peak=0;
+  for(let ch=0;ch<nch;ch++){
+    const x=src.getChannelData(ch); y.fill(0); wa.fill(0); prev.fill(0); syn.fill(0);
+    let prevCa=0, prevCs=0, havePrev=false;
+    for(let k=kStart;k<=kEnd;k++){
+      const ca=Math.round(k*Ha), cs=Math.round(k*Hs);
+      const ha=havePrev?ca-prevCa:Ha, hs=havePrev?cs-prevCs:Hs;
+      const s0=ca-half; let nz=false;
+      for(let i=0;i<N;i++){ const idx=s0+i; const v=(idx>=0&&idx<len)?x[idx]:0; if(v!==0) nz=true; re[i]=v*pvWin[i]; im[i]=0; }
+      prevCa=ca; prevCs=cs; done++;
+      if(!nz){ havePrev=false; prev.fill(0); syn.fill(0); continue; }
+      pvFFT(re,im,false);
+      for(let j=0;j<=half;j++){ mag[j]=Math.sqrt(re[j]*re[j]+im[j]*im[j]); ph[j]=Math.atan2(im[j],re[j]); }
+      let np=0;
+      for(let j=0;j<=half;j++){ const m=mag[j]; if(m>0&&(j<1||m>mag[j-1])&&(j<2||m>mag[j-2])&&(j>half-1||m>=mag[j+1])&&(j>half-2||m>=mag[j+2])) pk[np++]=j; }
+      if(!havePrev){ for(let j=0;j<=half;j++) nsyn[j]=ph[j]; }
+      else {
+        const prop=j=>{ const om=TP*j/N; let d=ph[j]-prev[j]-om*ha; d-=TP*Math.round(d/TP); return syn[j]+(om+d/ha)*hs; };
+        if(np===0){ for(let j=0;j<=half;j++) nsyn[j]=prop(j); }
+        else {
+          for(let q=0;q<np;q++){ const p=pk[q]; nsyn[p]=prop(p); }
+          let q=0;
+          for(let j=0;j<=half;j++){ while(q<np-1&&j>(pk[q]+pk[q+1])/2) q++; const p=pk[q]; if(j!==p) nsyn[j]=nsyn[p]+ph[j]-ph[p]; }   // fase enganchada al pico (menos "fase" rara)
+        }
+      }
+      { const t=syn; syn=nsyn; nsyn=t; } prev.set(ph); havePrev=true;
+      for(let j=0;j<=half;j++){
+        let m=mag[j]; if(j>cutoff) m=0; else if(cutoff<half&&j>cutoff-8) m*=(cutoff-j)/8;
+        re[j]=m*Math.cos(syn[j]); im[j]=m*Math.sin(syn[j]);
+      }
+      im[0]=0; im[half]=0;
+      for(let j=1;j<half;j++){ re[N-j]=re[j]; im[N-j]=-im[j]; }
+      pvFFT(re,im,true);
+      const base=cs-half+padL;
+      for(let i=0;i<N;i++){ const w=pvWin[i]; y[base+i]+=re[i]*w; wa[base+i]+=w*w; }
+      if((done&7)===0 && performance.now()-lastY>40){ if(onProg) onProg(Math.min(99,Math.round(100*done/total))); await new Promise(res=>setTimeout(res,0)); lastY=performance.now(); }
+    }
+    for(let j=0;j<yLen;j++) y[j]=wa[j]>1e-4?y[j]/wa[j]:0;
+    const o=out.getChannelData(ch);
+    for(let i=0;i<len;i++){                                   // remuestreo cubico: devuelve la duracion original
+      const pp=i*r+padL, i0=Math.floor(pp), t=pp-i0;
+      const y0=y[i0-1], y1=y[i0], y2=y[i0+1], y3=y[i0+2];
+      const v=y1+0.5*t*(y2-y0+t*(2*y0-5*y1+4*y2-y3+t*(3*(y1-y2)+y3-y0)));
+      o[i]=v; const av=v<0?-v:v; if(av>peak) peak=av;
+    }
+  }
+  if(peak>0.999){ const g=0.999/peak; for(let ch=0;ch<nch;ch++){ const o=out.getChannelData(ch); for(let i=0;i<len;i++) o[i]*=g; } }
+  return out;
+}
+// ===== FIN DSP =====
+
+// Al cambiar el tono, las vueltas del loop ya no cuadran: se ajusta el final del loop (fase) y se funde la union
+function ajustarLoopTono(nb,S,E){
+  const chs=[]; for(let c=0;c<nb.numberOfChannels;c++) chs.push(nb.getChannelData(c));
+  const E2=ajustarFase(chs,S,E,2048), L=E2-S; if(L<8) return E;
+  aplicarXfade(nb,S,E2,Math.max(Math.floor(L*0.12),Math.floor(nb.sampleRate*0.03)));
+  return E2;
+}
+function toneLoopPts(tb){ return [Math.floor(inicio/100*tb.length), tb.loopE||Math.floor(fin/100*tb.length)]; }
+let toneKey='';
+const NOTAS=["DO","DO#","RE","RE#","MI","FA","FA#","SOL","SOL#","LA","LA#","SI"];
+function nombreNota(m){ return NOTAS[((m%12)+12)%12]+(Math.floor(m/12)-2); }   // DO3 = 60 (como Ableton / Kontakt)
+let raizMidi=60, toneSel=0, toneCur=null, toneCache=new Map(), toneCacheFor=null, busyT=false, conNota=true;
+try{ const g=parseInt(localStorage.getItem('vm_raiz')); if(g>=0&&g<=131) raizMidi=g; }catch(e){}
+const selN=document.getElementById('raizNota'), selO=document.getElementById('raizOct');
+NOTAS.forEach((n,i)=>selN.add(new Option(n,i)));
+for(let o=-2;o<=8;o++) selO.add(new Option(o,o));
+const tabLoop=document.getElementById('tabLoop'), tabTono=document.getElementById('tabTono');
+const canvasT=document.getElementById('waveT'), c2=canvasT.getContext('2d');
+const nombreT=document.getElementById('nombreT'), btnNotaT=document.getElementById('btnNotaT');
+let srcT=null, startT=0, playingT=false, rafT=null, playPT=null, startOffT=0;
+
+function notaTxt(n){ return nombreNota(raizMidi+n); }
+function nombreArchivo(){
+  const base=(nombreT.value||'').replace(/\.wav$/i,'').replace(/[\\/:*?"<>|]/g,'').trim();
+  const nota=notaTxt(toneSel);
+  return (base?(conNota?base+'_'+nota:base):nota)+'.wav';
+}
+function updLbls(){
+  if(!busyT) document.getElementById('lblTono').textContent= toneSel===0 ? 'RAÍZ '+notaTxt(0) : notaTxt(toneSel)+' ('+(toneSel>0?'+':'')+toneSel+')';
+  document.getElementById('lblArchivo').textContent=nombreArchivo();
+  btnNotaT.className='w-[76px] h-[40px] rounded-[12px] font-bold text-[10px] '+(conNota?'bg-[#facc15] text-black border border-[#facc15]':'bg-[#1f2937] text-[#9aa0b2] border border-[#2a2e3a]');
+}
+function renderTonos(){
+  const cont=document.getElementById('tonos'); cont.innerHTML='';
+  for(let n=-24;n<=24;n++){
+    const sel=n===toneSel, b=document.createElement('button');
+    b.className='h-full min-h-0 rounded-[8px] flex flex-col items-center justify-center font-bold leading-none '+(sel?'bg-[#facc15] text-black':'bg-[#1a1d27] text-[#9aa0b2]')+(n===0&&!sel?' border border-[#22d3ee]':'');
+    b.innerHTML='<span class="text-[10px]">'+(n>0?'+'+n:n)+'</span><span class="text-[8px] mt-[2px] '+(sel?'text-black':'text-[#7c8398]')+'">'+notaTxt(n)+'</span>';
+    b.onclick=()=>elegirTono(n);
+    cont.appendChild(b);
+  }
+}
+function syncRaiz(){ selN.value=((raizMidi%12)+12)%12; selO.value=Math.floor(raizMidi/12)-2; }
+function setRaiz(){ raizMidi=(parseInt(selO.value)+2)*12+parseInt(selN.value); try{localStorage.setItem('vm_raiz',raizMidi);}catch(e){} renderTonos(); updLbls(); }
+selN.onchange=setRaiz; selO.onchange=setRaiz;
+nombreT.oninput=updLbls;
+btnNotaT.onclick=()=>{ conNota=!conNota; updLbls(); };
+
+function drawT(){
+  const L=prepararLienzo(canvasT,c2); if(!L||!toneCur) return; const W=L.W, H=L.H;
+  const tb=toneCur, total=tb.length, bx=inicio/100*W, ex=fin/100*W;
+  sombrearLoop(c2,bx,ex,H);
+  dibujarOnda(c2,tb.getChannelData(0),total,0,total,W,H);
+  dibujarMarcas(c2,bx,ex,H);
+  if(playingT && playPT){
+    const P=playPT, bt=startOffT+(getCtx().currentTime-startT)*P.rate; let p=bt;
+    if(P.loop && P.le>P.ls){ if(bt>=P.le) p=P.ls+((bt-P.le)%(P.le-P.ls)); } else p=Math.min(bt,P.buf.duration);
+    dibujarCursor(c2,P.orig(p)/tb.duration*W,H);
+  }
+}
+function stopT(){ if(srcT){ try{srcT.stop();}catch(e){} try{srcT.disconnect();}catch(e){} srcT=null; } playingT=false; cancelAnimationFrame(rafT); drawT(); }
+async function playT(){
+  if(!toneCur||busyT) return; const ctx=getCtx(); await ctx.resume(); stopT();
+  const P=armarModo(ctx,modo,toneCur);   // MISMO preset que en CREADOR DE LOOP, aplicado a la muestra ya transpuesta
+  srcT=ctx.createBufferSource(); srcT.buffer=P.buf; srcT.playbackRate.value=P.rate; srcT.connect(ctx.destination);
+  if(P.loop && P.le>P.ls){ srcT.loop=true; srcT.loopStart=P.ls; srcT.loopEnd=P.le; }
+  srcT.start(0,0);
+  playPT=P; startOffT=0; startT=ctx.currentTime; playingT=true; (function lp(){ drawT(); if(playingT) rafT=requestAnimationFrame(lp); })();
+}
+async function elegirTono(n){
+  if(busyT) return;
+  if(!buffer){ document.getElementById('lblTono').textContent='CARGA UN WAV'; return; }
+  if(toneCacheFor!==buffer){ toneCache.clear(); toneCacheFor=buffer; }
+  const was=playingT, srcB=buffer; stopT(); toneSel=n; renderTonos();
+  if(n===0) toneCur=buffer;
+  else if(toneCache.has(n)) toneCur=toneCache.get(n);
+  else {
+    busyT=true; const lt=document.getElementById('lblTono'); lt.textContent='PROCESANDO 0%';
+    let res=null;
+    try{ res=await pitchShift(srcB,n,p=>{ lt.textContent='PROCESANDO '+p+'%'; }); }catch(err){ console.error(err); }
+    busyT=false;
+    if(res) res.transpuesto=true;   // el loop se arma al sonar, con el mismo preset de la pestaña LOOP
+    if(buffer!==srcB) return;
+    if(!res){ toneSel=0; toneCur=buffer; renderTonos(); updLbls(); drawT(); return; }
+    toneCache.set(n,res); if(toneCache.size>4) toneCache.delete(toneCache.keys().next().value);
+    toneCur=res;
+  }
+  updLbls(); drawT(); if(was) playT();
+}
+function syncTono(){
+  // el tono ya no depende de S/E ni del preset (se aplican al sonar), asi que la cache sigue valida
+  if(toneCacheFor!==buffer){ toneCache.clear(); toneCacheFor=buffer; toneSel=0; }
+  if(toneSel!==0&&!toneCache.has(toneSel)) toneSel=0;
+  toneCur=toneSel===0?buffer:toneCache.get(toneSel);
+  syncRaiz(); renderTonos(); updLbls();
+}
+// Deja el audio en mono 44100 Hz antes de guardar el WAV, para que los teclados Korg lo acepten
+function bufferAMono44100(buf){
+  const KORG_SR=44100, srcSR=buf.sampleRate, nch=buf.numberOfChannels, srcLen=buf.length;
+  if(nch===1 && Math.round(srcSR)===KORG_SR) return buf;
+  const mono=new Float32Array(srcLen);
+  for(let c=0;c<nch;c++){ const d=buf.getChannelData(c); for(let i=0;i<srcLen;i++) mono[i]+=d[i]/nch; }
+  if(Math.round(srcSR)===KORG_SR){ const out=getCtx().createBuffer(1,srcLen,KORG_SR); out.getChannelData(0).set(mono); return out; }
+  const dstLen=Math.max(1,Math.round(srcLen*KORG_SR/srcSR));
+  const out=getCtx().createBuffer(1,dstLen,KORG_SR); const d=out.getChannelData(0);
+  for(let i=0;i<dstLen;i++){
+    const pos=i*srcSR/KORG_SR, i0=Math.floor(pos), t=pos-i0;
+    const y0=mono[Math.max(0,i0-1)], y1=mono[Math.min(srcLen-1,i0)], y2=mono[Math.min(srcLen-1,i0+1)], y3=mono[Math.min(srcLen-1,i0+2)];
+    d[i]=y1+0.5*t*(y2-y0+t*(2*y0-5*y1+4*y2-y3+t*(3*(y1-y2)+y3-y0)));
+  }
+  return out;
+}
+function wavBlob(b,loop){
+  // loop (opcional) = {start,end} en muestras (fin inclusivo): se escribe en el chunk estandar 'smpl' para que
+  // teclados, samplers y el Octapad sepan donde repetir. Sin esto el WAV sale "plano" y el loop se pierde.
+  const numCh=b.numberOfChannels, len=b.length, sr=b.sampleRate, dataLen=len*numCh*2;
+  const smplLen=loop?68:0, wavLen=44+smplLen+dataLen, ab=new ArrayBuffer(wavLen), view=new DataView(ab);
+  const wS=(o,s)=>{ for(let i=0;i<s.length;i++) view.setUint8(o+i,s.charCodeAt(i)); };
+  wS(0,'RIFF'); view.setUint32(4,wavLen-8,true); wS(8,'WAVE'); wS(12,'fmt '); view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,numCh,true); view.setUint32(24,sr,true); view.setUint32(28,sr*numCh*2,true); view.setUint16(32,numCh*2,true); view.setUint16(34,16,true);
+  let o=36;
+  if(loop){
+    let root=60; try{ if(typeof raizMidi==='number') root=Math.max(0,Math.min(127,Math.round(raizMidi))); }catch(e){}
+    wS(o,'smpl'); view.setUint32(o+4,60,true); const q=o+8;
+    view.setUint32(q,0,true); view.setUint32(q+4,0,true); view.setUint32(q+8,Math.round(1e9/sr),true); view.setUint32(q+12,root,true);
+    view.setUint32(q+16,0,true); view.setUint32(q+20,0,true); view.setUint32(q+24,0,true); view.setUint32(q+28,1,true); view.setUint32(q+32,0,true);
+    view.setUint32(q+36,0,true); view.setUint32(q+40,0,true); view.setUint32(q+44,loop.start,true); view.setUint32(q+48,loop.end,true); view.setUint32(q+52,0,true); view.setUint32(q+56,0,true);
+    o+=68;
+  }
+  wS(o,'data'); view.setUint32(o+4,dataLen,true);
+  const chs=[]; for(let c=0;c<numCh;c++) chs.push(b.getChannelData(c));
+  let off=o+8; for(let i=0;i<len;i++){ for(let c=0;c<numCh;c++){ const v=Math.max(-1,Math.min(1,chs[c][i])); view.setInt16(off, v<0?v*0x8000:v*0x7FFF, true); off+=2; } }
+  return new Blob([ab],{type:'audio/wav'});
+}
+// Arma lo que se guarda: el audio YA con el modo/preset activo aplicado (igual que suena) + sus puntos de loop en 44100 Hz mono
+function prepararGuardado(src){
+  const ctx=getCtx(); const P=armarModo(ctx,modo,src);
+  let buf=P.buf, ls=P.ls, le=P.le;
+  const hayLoop=!!(P.loop && le>ls);
+  if(P.rate && Math.abs(P.rate-1)>1e-6){            // OCTAVA -1 / +1: se "hornea" el cambio de velocidad en el archivo
+    const r=P.rate, nch=buf.numberOfChannels, n=Math.max(2,Math.round(buf.length/r)), nb=ctx.createBuffer(nch,n,buf.sampleRate);
+    for(let c=0;c<nch;c++){ const s=buf.getChannelData(c), d=nb.getChannelData(c); for(let i=0;i<n;i++){ const pos=i*r, i0=Math.floor(pos), t=pos-i0; d[i]=s[Math.min(i0,s.length-1)]*(1-t)+s[Math.min(i0+1,s.length-1)]*t; } }
+    buf=nb; ls/=r; le/=r;
+  }
+  const out=bufferAMono44100(buf);
+  if(!hayLoop) return {buf:out,loop:null};
+  const sr=out.sampleRate;
+  let a=Math.round(ls*sr), b=Math.round(le*sr)-1;   // en smpl el fin es la ultima muestra que suena (inclusivo)
+  a=Math.max(0,Math.min(out.length-2,a)); b=Math.max(a+1,Math.min(out.length-1,b));
+  return {buf:out,loop:{start:a,end:b}};
+}
+document.getElementById('btnGuardarT').onclick=()=>{ if(busyT||!toneCur) return; const g=prepararGuardado(toneCur); guardarArchivo(()=>wavBlob(g.buf,g.loop),nombreArchivo()); };
+document.getElementById('btnSonarT').onclick=playT;
+document.getElementById('btnPararT').onclick=stopT;
+const bL=document.getElementById('tabBtnLoop'), bT=document.getElementById('tabBtnTono'), bS=document.getElementById('tabBtnSamples');
+const tabSamples=document.getElementById('tabSamples');
+const tabCls=a=>'text-[clamp(10px,3.1vw,12px)] font-bold tracking-[0.06em] px-2 py-1 border-b-2 '+(a?'text-[#00ff88] border-[#00ff88]':'text-[#4b5266] border-transparent');
+let samplesFrame=null;
+function cargarSamples(){   // la pestaña SAMPLES se carga solo la primera vez que se abre
+  if(samplesFrame) return;
+  samplesFrame=document.createElement('iframe'); samplesFrame.title='Samples';
+  samplesFrame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;background:#0a0a0a';
+  samplesFrame.srcdoc=SAMPLES_DOC; tabSamples.appendChild(samplesFrame);
+}
+function pararSamples(){ try{ const w=samplesFrame&&samplesFrame.contentWindow; if(w){ w.stopPreviewCreador&&w.stopPreviewCreador(); w.stopAllNotesCreador&&w.stopAllNotesCreador(); } }catch(e){} }
+function irTab(t){
+  const loop=t==='loop', tono=t==='tono', samp=t==='samples';
+  if(!loop) detener(); if(!tono) stopT(); if(!samp) pararSamples();
+  tabLoop.style.display=loop?'':'none'; tabTono.style.display=tono?'':'none'; tabSamples.style.display=samp?'':'none';
+  bL.className=tabCls(loop); bT.className=tabCls(tono); bS.className=tabCls(samp);
+  if(tono) syncTono();
+  if(samp) cargarSamples();
+  requestAnimationFrame(()=>{ if(tono) drawT(); else if(loop) draw(); });
+}
+bL.onclick=()=>irTab('loop'); bT.onclick=()=>irTab('tono'); bS.onclick=()=>irTab('samples');
+window.addEventListener('resize',()=>{ if(tabTono.style.display!=='none') drawT(); });
+
+// ===== GUARDAR: elegir ubicacion =====
+let toastT=null, avisoVisto=false;
+function toast(msg,ms){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>{ t.style.display='none'; },ms||3500); }
+async function guardarArchivo(getBlob,nombre){
+  let top=false; try{ top=window.self===window.top; }catch(e){}
+  if(window.showSaveFilePicker && top){              // PC / navegadores con selector de carpeta
+    try{
+      const h=await window.showSaveFilePicker({suggestedName:nombre,id:'versatilidad',types:[{description:'Audio WAV',accept:{'audio/wav':['.wav']}}]});
+      const w=await h.createWritable(); await w.write(getBlob()); await w.close(); toast('Guardado: '+h.name); return;
+    }catch(e){ if(e&&e.name==='AbortError') return; console.error(e); }
+  }
+  const url=URL.createObjectURL(getBlob()); const a=document.createElement('a'); a.href=url; a.download=nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),3000);
+  if(!avisoVisto){ avisoVisto=true; toast('Descargando '+nombre+'. Para elegir carpeta cada vez: Chrome > Ajustes > Descargas > "Preguntar dónde guardar los archivos"',9000); }
+  else toast('Descargando '+nombre,3000);
+}
+</script>
+<script>
+// ===== Pestaña SAMPLES (extraida de ok.html: solo el Creador de Samples) =====
+const SAMPLES_DOC="<!DOCTYPE html>\n<html lang=\"es\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, user-scalable=no\">\n<title>Samples</title>\n<style>\n\n    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }\n    :root {\n      --bg: #0a0a0a;\n      --bg-card: #121212;\n      --accent: #c8f03a;\n      --accent-glow: rgba(200, 240, 58, 0.35);\n      --text: #e8e8e8;\n      --text-dim: #888;\n      --orange: #ff8833;\n      --gold: #ffd700;\n    }\n    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Segoe UI', 'Courier New', monospace; overflow: hidden; touch-action: none; }\n    #app { display: flex; flex-direction: column; height: 100dvh; padding: 4px; gap: 3px; background: radial-gradient(ellipse at 20% 50%, #0f0f1a, #050505); }\n\n    .panel { display: none; flex-direction: column; gap: 4px; flex: 1; padding: 3px 0; min-height: 0; overflow: hidden; }\n    .panel.active { display: flex; }\n\n    #toast {\n      position: fixed; bottom: 50px; left: 50%; transform: translateX(-50%) translateY(10px);\n      background: var(--bg-card); border: 1px solid var(--accent); color: var(--text);\n      font-size: 9px; letter-spacing: 0.04em; padding: 5px 12px; border-radius: 8px;\n      opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: none; z-index: 200;\n      box-shadow: 0 0 30px rgba(0,0,0,0.8); font-weight: 600;\n    }\n    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }\n\n    .file-input { display: none; }\n\n    @keyframes pulse { 0%{opacity:0.5} 100%{opacity:1} }\n\n    /* ================================================================\n       CREADOR DE SAMPLES\n    ================================================================ */\n    #creador-container {\n      display: flex; flex-direction: column; gap: 4px; height: 100%; overflow: hidden; padding: 2px;\n    }\n    #creador-container .btn-row { display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }\n    #creador-container .btn {\n      flex: 1; padding: 10px 6px; border: 2px solid #33aa66; background: #1a3a2a; color: #33ff88;\n      border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; text-align: center;\n      transition: all 0.15s; min-width: 60px;\n    }\n    #creador-container .btn:active { transform: scale(0.94); }\n    #creador-container .btn.load { border-color: var(--gold); color: var(--gold); background: #1a1a0a; }\n    #creador-container .btn.load:active { background: var(--gold); color: #0a0a0a; }\n    #creador-container .btn.export-sf2 { border-color: #bb55ff; color: #bb55ff; background: #1a002a; }\n    #creador-container .btn.export-sf2:active { background: #bb55ff; color: #0a0a0a; }\n    #creador-container .btn.export-kmp { border-color: #4488ff; color: #4488ff; background: #001a2a; }\n    #creador-container .btn.export-kmp:active { background: #4488ff; color: #0a0a0a; }\n    #creador-container .btn.clear { border-color: #ff3355; color: #ff3355; background: #1a0a0a; }\n    #creador-container .btn.clear:active { background: #ff3355; color: #0a0a0a; }\n\n    #creador-container .status {\n      font-size: 10px; text-align: center; padding: 4px 8px; border-radius: 6px; flex-shrink: 0;\n      background: #1a1a1a; color: #888; border: 1px solid #2a2a2a;\n    }\n    #creador-container .status.loading { color: #ff8833; border-color: #ff8833; background: #2a1a00; animation: pulse 0.8s infinite alternate; }\n    #creador-container .status.error { color: #ff3355; border-color: #ff3355; background: #2a0000; }\n\n    #slots-grid-creador {\n      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; align-items: stretch;\n      overflow-y: hidden; flex: 1; min-height: 0; padding: 2px; align-content: stretch;\n    }\n    .slot-card {\n      background: #0d0d0d; border-radius: 8px; padding: 5px 4px 4px; display: flex; flex-direction: column;\n      gap: 3px; font-size: 9px; position: relative; border: 1px solid #2a2a2a; min-height: 92px; justify-content: space-between;\n    }\n    .slot-card.empty {\n      align-items: center; justify-content: center; color: #555; cursor: pointer;\n      border: 1px dashed #3a3a3a; font-size: 22px; min-height: 92px;\n    }\n    .slot-card.empty:active { border-color: var(--gold); color: var(--gold); }\n    .slot-card.filled { border: 1px solid var(--accent); }\n    .slot-card.filled.selected { border: 2px solid var(--gold); box-shadow: 0 0 8px rgba(255,215,0,0.5); }\n    .slot-range { font-size: 9px; color: var(--accent); text-align: center; font-weight: 700; }\n    .slot-btn.sel { background: #2a1a00; color: var(--gold); border: 1px solid var(--gold); }\n    .slot-btn.sel:active { background: var(--gold); color: #0a0a0a; }\n    .slot-num {\n      position: absolute; top: 3px; left: 5px; font-size: 9px; color: #555; font-weight: 700; z-index: 1;\n    }\n    .slot-note-row { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 8px; }\n    .note-adj-btn {\n      width: 26px; height: 26px; border-radius: 50%; background: #1a1a1a; border: 1px solid var(--gold);\n      color: var(--gold); font-weight: 900; font-size: 16px; display: flex; align-items: center;\n      justify-content: center; cursor: pointer; flex-shrink: 0;\n    }\n    .note-adj-btn:active { background: var(--gold); color: #0a0a0a; }\n    .slot-note-badge {\n      background: var(--gold); color: #0a0a0a; font-weight: 800; font-size: 14px;\n      padding: 3px 12px; border-radius: 12px; cursor: grab; touch-action: none;\n      box-shadow: 0 0 6px rgba(255,215,0,0.4); min-width: 42px; text-align: center;\n    }\n    .slot-note-badge.dragging { background: var(--accent); box-shadow: 0 0 12px var(--accent-glow); }\n    .slot-name {\n      font-size: 9px; color: #aaa; text-align: center; overflow: hidden; text-overflow: ellipsis;\n      white-space: nowrap; width: 100%;\n    }\n    .slot-meta { font-size: 8px; color: #666; text-align: center; }\n    .slot-meta .loop { color: #bb55ff; font-weight: 700; }\n    .slot-meta .oneshot { color: #555; }\n    .slot-actions { display: flex; flex-direction: column; gap: 4px; margin-top: 3px; }\n    .slot-actions-row2 { display: flex; gap: 4px; }\n    .slot-btn {\n      flex: 1; text-align: center; font-size: 10px; padding: 5px 0; border-radius: 4px; cursor: pointer; font-weight: 700;\n    }\n    .slot-btn.play { background: #1a3a2a; color: #33ff88; border: 1px solid #33aa66; }\n    .slot-btn.play:active, .slot-btn.play.playing { background: #33ff88; color: #0a0a0a; }\n    .slot-btn.del { background: #1a0a0a; color: #ff3355; border: 1px solid #ff3355; }\n    .slot-btn.del:active { background: #ff3355; color: #0a0a0a; }\n\n    #creador-container #keyboard-wrap {\n      flex-shrink: 0; background: #0e0e0e; border: 2px solid #2a2a2a; border-radius: 6px;\n      padding: 6px 8px; margin-top: auto; display: flex; flex-direction: column; min-height: 90px;\n    }\n    #creador-container #kb-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; flex-shrink: 0; }\n    #creador-container #kb-header label { font-size: 9px; color: #888; font-weight: 700; }\n    #creador-container .oct-btn {\n      background: #1a1a1a; border: 2px solid #3a3a3a; color: #e8e8e8; font-size: 14px; width: 28px; height: 28px;\n      border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;\n    }\n    #creador-container .oct-btn:active { transform: scale(0.88); background: var(--gold); color: #0a0a0a; }\n    #creador-container #oct-val-creador { font-size: 13px; color: var(--gold); font-weight: 800; min-width: 28px; text-align: center; }\n    #creador-container #kb-voice-creador {\n      font-size: 9px; color: var(--gold); font-weight: 700; max-width: 150px;\n      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;\n    }\n    #creador-container #keyboard-creador { position: relative; height: 52px; overflow: visible; border-radius: 4px; padding: 12px 2px 0 2px; flex: 0 0 auto; background: #0d0d0d; }\n    #creador-container .key { position: absolute; border-radius: 0 0 4px 4px; cursor: pointer; touch-action: none; }\n    #creador-container .key.white { background: linear-gradient(180deg, #f0f0f0, #d0d0d0); border: 1px solid #999; bottom: 0; }\n    #creador-container .key.black { background: linear-gradient(180deg, #222, #000); border: 1px solid #444; bottom: 18px; z-index: 2; }\n    #creador-container .key.white.has-sample { background: linear-gradient(180deg, #d4f5c8, #a8e090); border-color: var(--accent); }\n    #creador-container .key.black.has-sample { background: linear-gradient(180deg, #4a5a2a, #2a3a10); border-color: var(--accent); }\n    #creador-container .key.has-sample::after {\n      content: ''; position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%);\n      width: 5px; height: 5px; border-radius: 50%; background: #1a6b1a; pointer-events: none;\n    }\n    #creador-container .key.black.has-sample::after { background: var(--gold); }\n    #creador-container .key.white.pressed { background: var(--gold); border-color: var(--gold); }\n    #creador-container .key.black.pressed { background: #aa8800; border-color: var(--gold); }\n    #creador-container .key.drag-target { background: var(--accent) !important; border-color: var(--accent) !important; }\n    #creador-container .range-overlay {\n      position: absolute; top: 0; height: 100%; background: rgba(200,240,58,0.30);\n      pointer-events: none; z-index: 4; border-radius: 4px; border: 2px dashed var(--accent);\n    }\n    #creador-container .range-grip {\n      position: absolute; top: -10px; width: 30px; height: 30px; display: flex; align-items: center;\n      justify-content: center; background: var(--gold); color: #0a0a0a; font-weight: 900; font-size: 14px;\n      border-radius: 50%; z-index: 20; cursor: grab; touch-action: none; box-shadow: 0 0 10px rgba(255,215,0,0.9); border: 2px solid #fff;\n    }\n    #creador-container .range-grip.active { background: var(--accent); box-shadow: 0 0 10px var(--accent-glow); transform: scale(1.15); }\n    #creador-container .key-label {\n      position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);\n      font-size: 4px; color: #888; pointer-events: none; font-weight: 600;\n    }\n    #creador-container .footer-status { text-align: center; font-size: 8px; color: var(--text-dim); letter-spacing: 0.06em; padding: 2px 0; flex-shrink: 0; }\n\n    /* Modal info WAV */\n    .wavinfo-row {\n      display: flex; justify-content: space-between; align-items: center; padding: 3px 0; gap: 8px;\n      border-bottom: 1px solid #1e1e1e; font-size: 12px;\n    }\n    .wavinfo-label { color: var(--gold); font-weight: 700; white-space: nowrap; }\n    .wavinfo-value { color: var(--text); font-weight: 600; text-align: right; }\n    .wavinfo-select {\n      background: #0a0a0a; border: 1px solid var(--accent); color: var(--accent); font-weight: 700;\n      padding: 4px 6px; border-radius: 4px; font-size: 12px; flex: 1; max-width: 60%;\n    }\n\n    /* Help button style */\n    .help-btn {\n      background: #1a1a1a;\n      border: 2px solid var(--accent);\n      color: var(--text);\n      font-size: 14px;\n      width: 28px;\n      height: 28px;\n      border-radius: 4px;\n      cursor: pointer;\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n    }\n    .help-btn:active {\n      transform: scale(0.88);\n      background: var(--accent);\n      color: #0a0a0a;\n    }\n\n    /* Help modal */\n    .help-modal-overlay {\n      position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 999;\n      display: flex; align-items: center; justify-content: center; padding: 16px;\n    }\n    .help-modal-box {\n      background: #141414; border: 2px solid var(--accent); border-radius: 10px;\n      max-width: 480px; width: 100%; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden;\n    }\n    .help-modal-header {\n      display: flex; justify-content: space-between; align-items: center; padding: 10px 14px;\n      border-bottom: 2px solid #2a2a2a; font-size: 15px; font-weight: 800; color: var(--text);\n    }\n    .help-modal-header button {\n      background: transparent; border: none; color: var(--text-dim); font-size: 16px; cursor: pointer;\n    }\n    .help-modal-body { padding: 12px 14px; overflow-y: auto; font-size: 13px; color: #ccc; line-height: 1.4; }\n    .help-modal-body h4 { color: var(--accent); font-size: 14px; margin: 12px 0 4px; }\n    .help-modal-body h4:first-child { margin-top: 0; }\n    .help-modal-body p { margin: 0 0 6px; }\n    .help-credits {\n      margin-top: 14px; padding-top: 10px; border-top: 1px solid #2a2a2a;\n      font-size: 11px; color: #888; line-height: 1.5;\n    }\n    .help-credits div:first-child { color: var(--orange); font-weight: 700; margin-bottom: 2px; }\n  \n</style>\n</head>\n<body>\n<div id=\"app\">\n<div id=\"help-modal\" class=\"help-modal-overlay\" style=\"display:none;\" onclick=\"if(event.target===this) toggleHelpModal(false)\">\n    <div class=\"help-modal-box\">\n      <div class=\"help-modal-header\">\n        <span>❓ Guía rápida</span>\n        <button onclick=\"toggleHelpModal(false)\">✕</button>\n      </div>\n      <div class=\"help-modal-body\">\n        <h4>🎨 Creador de Samples</h4>\n        <p>Carga uno o varios WAV (se reparten en los 9 slots). Por cada uno verás su info (formato, LOOP o NORMAL, nota raíz) y confirmas la nota y el slot. Usa los botones − / + junto a la nota para moverla con precisión a donde quieras (por ejemplo un cencerro a Sol#). Toca 🎯 en un slot para seleccionarlo: aparecen dos manijas ◀ ▶ sobre el teclado que arrastras con el dedo para ampliar su rango y rellenar las notas vacías (se detiene si choca con otra muestra).</p>\n\n        <h4>Notas sobre la exportación</h4>\n        <p>Cada zona/tecla suena solo si tiene su propia muestra asignada — las teclas sin muestra quedan en silencio, no se rellenan con el sonido vecino.</p>\n\n        <div class=\"help-credits\">\n          <div>Créditos</div>\n          <div>Juan Carlos Martínez Gálvez</div>\n          <div>Tuxpan, Veracruz</div>\n          <div>Tel. 783 106 1669</div>\n        </div>\n      </div>\n    </div>\n  </div>\n\n<div id=\"wav-info-modal\" class=\"help-modal-overlay\" style=\"display:none;\">\n    <div class=\"help-modal-box\" style=\"max-width:360px;\">\n      <div class=\"help-modal-header\">\n        <span>🎧 Info de la muestra</span>\n        <button onclick=\"cancelWavInfoModalCreador()\">✕</button>\n      </div>\n      <div class=\"help-modal-body\">\n        <div class=\"wavinfo-row\"><span class=\"wavinfo-label\">Archivo</span><span class=\"wavinfo-value\" id=\"wi-filename\">—</span></div>\n        <div class=\"wavinfo-row\"><span class=\"wavinfo-label\">Formato</span><span class=\"wavinfo-value\" id=\"wi-format\">—</span></div>\n        <div class=\"wavinfo-row\"><span class=\"wavinfo-label\">Canales</span><span class=\"wavinfo-value\" id=\"wi-channels\">—</span></div>\n        <div class=\"wavinfo-row\"><span class=\"wavinfo-label\">Frecuencia</span><span class=\"wavinfo-value\" id=\"wi-rate\">—</span></div>\n        <div class=\"wavinfo-row\"><span class=\"wavinfo-label\">Bits</span><span class=\"wavinfo-value\" id=\"wi-bits\">—</span></div>\n        <div class=\"wavinfo-row\"><span class=\"wavinfo-label\">Duración</span><span class=\"wavinfo-value\" id=\"wi-duration\">—</span></div>\n        <div class=\"wavinfo-row\"><span class=\"wavinfo-label\">Peso</span><span class=\"wavinfo-value\" id=\"wi-size\">—</span></div>\n        <div class=\"wavinfo-row\"><span class=\"wavinfo-label\">Tipo</span><span class=\"wavinfo-value\" id=\"wi-type\">—</span></div>\n        <div class=\"wavinfo-row\" style=\"margin-top:6px; border-bottom:none;\">\n          <span class=\"wavinfo-label\">Nota raíz</span>\n          <select id=\"wi-rootnote\" class=\"wavinfo-select\"></select>\n        </div>\n        <div class=\"wavinfo-row\" style=\"border-bottom:none;\">\n          <span class=\"wavinfo-label\">Guardar en slot</span>\n          <select id=\"wi-slot\" class=\"wavinfo-select\"></select>\n        </div>\n        <div class=\"btn-row\" style=\"margin-top:12px; display:flex; gap:6px;\">\n          <button style=\"flex:1; padding:10px 6px; border-radius:6px; font-weight:700; font-size:12px; cursor:pointer; border:2px solid #33aa66; background:#1a3a2a; color:#33ff88;\" onclick=\"confirmWavInfoModalCreador()\">✅ Asignar</button>\n          <button style=\"flex:1; padding:10px 6px; border-radius:6px; font-weight:700; font-size:12px; cursor:pointer; border:2px solid #ff3355; background:#1a0a0a; color:#ff3355;\" onclick=\"cancelWavInfoModalCreador()\">✕ Cancelar</button>\n        </div>\n      </div>\n    </div>\n  </div>\n\n<!-- ==================== PANEL CREADOR DE SAMPLES ==================== -->\n  <div id=\"panel-creador\" class=\"panel active\">\n    <div id=\"creador-container\">\n      <div class=\"btn-row\">\n        <button class=\"btn load\" onclick=\"document.getElementById('wav-input-creador').click()\">📂 Cargar WAV</button>\n        <button class=\"btn export-sf2\" id=\"btn-export-sf2-creador\" onclick=\"exportSF2MonoCreador()\" disabled>💾 SF2 Mono</button>\n        <button class=\"btn export-kmp\" id=\"btn-export-kmp-creador\" onclick=\"exportKMPMonoCreador()\" disabled>📦 KMP Mono</button>\n        <button class=\"btn\" id=\"btn-export-nkireal-creador\" onclick=\"exportNKIRealCreador()\" disabled>🎯 NKI</button>\n        <button class=\"btn clear\" onclick=\"clearAllCreador()\">🗑️ Limpiar</button>\n      </div>\n\n      <div class=\"status idle\" id=\"status-creador\">📌 Carga uno o varios WAV — se reparten en los 9 slots</div>\n\n      <div id=\"slots-grid-creador\"></div><div id=\"reproductor-like-list\" style=\"display:none; background:#0d0d0d; border:1px solid #2a2a2a; border-radius:6px; padding:4px 6px; font-size:8px; color:#33ff88; font-family:monospace; max-height:90px; overflow-y:auto; margin-top:2px;\"></div>\n\n      <div id=\"keyboard-wrap\">\n        <div id=\"kb-header\">\n          <div>\n            <button class=\"oct-btn\" onclick=\"changeOctCreador(-1)\">−</button>\n            <span id=\"oct-val-creador\">C4</span>\n            <button class=\"oct-btn\" onclick=\"changeOctCreador(1)\">+</button>\n          </div>\n          <div id=\"kb-voice-creador\"></div>\n          <button class=\"help-btn\" onclick=\"toggleHelpModal(true)\" title=\"Ayuda\">❓</button>\n        </div>\n        <div id=\"keyboard-creador\"></div>\n      </div>\n\n      <div class=\"footer-status\"><span id=\"footer-status-creador\">Sin muestras</span></div>\n    </div>\n  </div>\n</div>\n<input type=\"file\" id=\"wav-input-creador\" accept=\".wav,audio/wav,audio/x-wav\" multiple class=\"file-input\">\n<div id=\"toast\"></div>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js\"><\/script>\n<script>\n// ================================================================\n// TOGGLE AYUDA\n// ================================================================\nfunction toggleHelpModal(show) {\n  document.getElementById('help-modal').style.display = show ? 'flex' : 'none';\n}\n\n// ================================================================\n// 2. TOAST COMPARTIDO\n// ================================================================\nfunction showToast(msg) {\n  const t = document.getElementById('toast');\n  t.textContent = msg;\n  t.classList.add('show');\n  clearTimeout(t._timeout);\n  t._timeout = setTimeout(() => t.classList.remove('show'), 2500);\n}\n\n// ================================================================\n// 3. CONSTANTES GLOBALES (release y reverb fijos)\n// ================================================================\nconst NOTE_RELEASE = 0.75;\n     // 750 ms\nconst REVERB_AMOUNT = 0.15;\n\n// ================================================================\n// TECLADO REPRODUCTOR\n// ================================================================\nconst NOTE_NAMES_REPRO = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];\n\nconst WHITE_REPRO = [0,2,4,5,7,9,11];\n\nconst BLACK_REPRO = [1,3,null,6,8,10,null];\n\nfunction formatSize(bytes) {\n  if (bytes === 0) return '0 B';\n  const k = 1024;\n  const sizes = ['B', 'KB', 'MB', 'GB'];\n  const i = Math.floor(Math.log(bytes) / Math.log(k));\n  const val = (bytes / Math.pow(k, i));\n  return (i === 0 ? Math.round(val) : val.toFixed(1)) + ' ' + sizes[i];\n}\n\n// ========== EXPORTAR BANCO SF2 (sin efectos) ==========\n// Base comun de los escritores de bytes\nclass ByteWriter {\n  constructor() { this.chunks = []; this.length = 0; }\n  bytes(arr) { this.chunks.push(new Uint8Array(arr)); this.length += arr.length; }\n  u8(v) { this.bytes([v & 0xFF]); }\n  ascii(str, len) {\n    const out = new Uint8Array(len);\n    for (let i = 0; i < len && i < str.length; i++) out[i] = str.charCodeAt(i) & 0xFF;\n    this.bytes(out);\n  }\n  raw(uint8arr) { this.chunks.push(uint8arr); this.length += uint8arr.length; }\n  toUint8Array() {\n    const buf = new Uint8Array(this.length);\n    let off = 0;\n    for (const c of this.chunks) { buf.set(c, off); off += c.length; }\n    return buf;\n  }\n}\n\n// Little Endian (SF2)\nclass LEWriterBanco extends ByteWriter {\n  i8(v) { this.bytes([v < 0 ? v + 256 : v]); }\n  u16(v) { this.bytes([v & 0xFF, (v >> 8) & 0xFF]); }\n  i16(v) { this.u16(v < 0 ? v + 65536 : v); }\n  u32(v) { this.bytes([v&0xFF, (v>>>8)&0xFF, (v>>>16)&0xFF, (v>>>24)&0xFF]); }\n}\n\nfunction writeChunk(writer, id4, bodyWriter) {\n  writer.ascii(id4, 4);\n  writer.u32(bodyWriter.length);\n  writer.raw(bodyWriter.toUint8Array());\n  if (bodyWriter.length % 2 !== 0) writer.u8(0);\n}\n\nfunction writeListLEBanco(writer, listType, innerWriter) {\n  const body = new LEWriterBanco();\n  body.ascii(listType, 4);\n  body.raw(innerWriter.toUint8Array());\n  writeChunk(writer, 'LIST', body);\n}\n\nfunction audioBufferToPcm16Banco(audioBuf) {\n  const data = audioBuf.getChannelData(0);\n  const pcm = new Int16Array(data.length);\n  for (let i = 0; i < data.length; i++) {\n    let s = Math.max(-1, Math.min(1, data[i]));\n    pcm[i] = s < 0 ? s * 32768 : s * 32767;\n  }\n  return pcm;\n}\n\nfunction buildSF2MonoBanco(presets, sf2Name) {\n  let allZones = [];\n  presets.forEach((preset, pIdx) => {\n    preset.zones.forEach(z => allZones.push({ ...z, presetIdx: pIdx }));\n  });\n  let totalSamples = 0;\n  const sampleOffsets = [];\n  const smplBody = new LEWriterBanco();\n  allZones.forEach(z => {\n    const pcm = audioBufferToPcm16Banco(z.audioBuf);\n    const bytes = new Uint8Array(pcm.length * 2);\n    const dv = new DataView(bytes.buffer);\n    for (let i = 0; i < pcm.length; i++) dv.setInt16(i*2, pcm[i], true);\n    const start = totalSamples;\n    totalSamples += pcm.length + 46;\n    sampleOffsets.push({ start, end: start + pcm.length });\n    smplBody.raw(bytes);\n    smplBody.raw(new Uint8Array(92));\n  });\n  const shdrBody = new LEWriterBanco();\n  allZones.forEach((z, i) => {\n    const off = sampleOffsets[i];\n    shdrBody.ascii(('S' + i).slice(0,20), 20);\n    shdrBody.u32(off.start);\n    shdrBody.u32(off.end);\n    shdrBody.u32(z.loop ? off.start + z.loop.start : off.start);   // inicio del loop\n    shdrBody.u32(z.loop ? off.start + z.loop.end : off.end);       // fin del loop (primera muestra despues del loop)\n    shdrBody.u32(z.audioBuf.sampleRate || 44100);\n    shdrBody.u8(z.rootNote !== undefined ? z.rootNote : 60);\n    shdrBody.i8(0);\n    shdrBody.u16(0);\n    shdrBody.u16(1);\n  });\n  shdrBody.ascii('EOS', 20);\n  shdrBody.u32(0); shdrBody.u32(0); shdrBody.u32(0); shdrBody.u32(0);\n  shdrBody.u32(0); shdrBody.u8(0); shdrBody.i8(0); shdrBody.u16(0); shdrBody.u16(0);\n  const igenBody = new LEWriterBanco();\n  const ibagBody = new LEWriterBanco();\n  const instBagStart = [];\n  let globalSampleIdx = 0;\n  let runningGenIdx = 0;\n  presets.forEach((preset) => {\n    instBagStart.push(ibagBody.length / 4);\n    preset.zones.forEach(z => {\n      const rootNote = z.rootNote !== undefined ? z.rootNote : 60;\n      ibagBody.u16(runningGenIdx);\n      ibagBody.u16(0);\n      igenBody.u16(43);\n      igenBody.u16((z.keyLo & 0xFF) | ((z.keyHi & 0xFF) << 8));\n      igenBody.u16(44);\n      igenBody.u16(0 | (127 << 8));\n      igenBody.u16(54); igenBody.u16(z.loop ? 1 : 0);   // sampleModes: 1 = loop continuo\n      igenBody.u16(58); igenBody.u16(rootNote);\n      igenBody.u16(53); igenBody.u16(globalSampleIdx);\n      runningGenIdx += 5;\n      globalSampleIdx++;\n    });\n  });\n  const eoiBagIdx = ibagBody.length / 4;\n  ibagBody.u16(runningGenIdx); ibagBody.u16(0);\n  igenBody.u16(0); igenBody.u16(0);\n  const instBody = new LEWriterBanco();\n  presets.forEach((preset, pIdx) => {\n    instBody.ascii((preset.name || ('INST'+pIdx)).slice(0,20), 20);\n    instBody.u16(instBagStart[pIdx]);\n  });\n  instBody.ascii('EOI', 20);\n  instBody.u16(eoiBagIdx);\n  const pgenBody = new LEWriterBanco();\n  const pbagBody = new LEWriterBanco();\n  presets.forEach((preset, pIdx) => {\n    pbagBody.u16(pIdx);\n    pbagBody.u16(0);\n    pgenBody.u16(41);\n    pgenBody.u16(pIdx);\n  });\n  pbagBody.u16(presets.length);\n  pbagBody.u16(0);\n  pgenBody.u16(0); pgenBody.u16(0);\n  const phdrBody = new LEWriterBanco();\n  presets.forEach((preset, pIdx) => {\n    const name = (preset.name || ('PRESET'+pIdx)).slice(0,20);\n    phdrBody.ascii(name, 20);\n    phdrBody.u16(pIdx);\n    phdrBody.u16(0);\n    phdrBody.u16(pIdx);\n    phdrBody.u32(0); phdrBody.u32(0); phdrBody.u32(0);\n  });\n  phdrBody.ascii('EOP', 20);\n  phdrBody.u16(0); phdrBody.u16(0); phdrBody.u16(presets.length);\n  phdrBody.u32(0); phdrBody.u32(0); phdrBody.u32(0);\n  const emptyMod = new LEWriterBanco();\n  emptyMod.u16(0); emptyMod.u16(0); emptyMod.u16(0); emptyMod.i16(0); emptyMod.u16(0);\n  const ifilBody = new LEWriterBanco(); ifilBody.u16(2); ifilBody.u16(1);\n  const isngBody = new LEWriterBanco(); isngBody.ascii('EMU8000', 8);\n  const bankNameClean = (sf2Name || 'Banco Mono').slice(0,19) + '\\0';\n  const inamBody = new LEWriterBanco(); inamBody.ascii(bankNameClean, bankNameClean.length);\n  const infoInner = new LEWriterBanco();\n  writeChunk(infoInner, 'ifil', ifilBody);\n  writeChunk(infoInner, 'isng', isngBody);\n  writeChunk(infoInner, 'INAM', inamBody);\n  const sdtaInner = new LEWriterBanco();\n  writeChunk(sdtaInner, 'smpl', smplBody);\n  const pdtaInner = new LEWriterBanco();\n  writeChunk(pdtaInner, 'phdr', phdrBody);\n  writeChunk(pdtaInner, 'pbag', pbagBody);\n  writeChunk(pdtaInner, 'pmod', emptyMod);\n  writeChunk(pdtaInner, 'pgen', pgenBody);\n  writeChunk(pdtaInner, 'inst', instBody);\n  writeChunk(pdtaInner, 'ibag', ibagBody);\n  writeChunk(pdtaInner, 'imod', emptyMod);\n  writeChunk(pdtaInner, 'igen', igenBody);\n  writeChunk(pdtaInner, 'shdr', shdrBody);\n  const sfbkBody = new LEWriterBanco();\n  sfbkBody.ascii('sfbk', 4);\n  writeListLEBanco(sfbkBody, 'INFO', infoInner);\n  writeListLEBanco(sfbkBody, 'sdta', sdtaInner);\n  writeListLEBanco(sfbkBody, 'pdta', pdtaInner);\n  const file = new LEWriterBanco();\n  writeChunk(file, 'RIFF', sfbkBody);\n  return file.toUint8Array();\n}\n\n// Clase BEwriter para Big Endian (Korg)\nclass BEwriter extends ByteWriter {\n  u16(v) { this.bytes([(v >> 8) & 0xFF, v & 0xFF]); }\n  u32(v) { this.bytes([(v>>>24)&0xFF, (v>>>16)&0xFF, (v>>>8)&0xFF, v&0xFF]); }\n}\n\nfunction buildKSF(name16, audioBuf, sampleIndex, loop) {\n  const sampleData = audioBuf.getChannelData(0);\n  const numSamples = loop ? Math.min(sampleData.length, loop.end) : sampleData.length;   // en Korg el loop corre hasta el final del sample\n  const sampleRate = Math.round(audioBuf.sampleRate);\n\n  const pcm = new Int16Array(numSamples);\n  for (let i = 0; i < numSamples; i++) {\n    let s = Math.max(-1, Math.min(1, sampleData[i]));\n    pcm[i] = s < 0 ? s * 32768 : s * 32767;\n  }\n  const pcmBytes = new Uint8Array(numSamples * 2);\n  const dv = new DataView(pcmBytes.buffer);\n  for (let i = 0; i < numSamples; i++) dv.setInt16(i * 2, pcm[i], false);\n\n  const smp1 = new BEwriter();\n  smp1.ascii(name16.slice(0, 16), 16);\n  smp1.u8(0);\n  smp1.bytes([0, 0, 0]);\n  smp1.u32(0);\n  smp1.u32(loop ? loop.start : 0);\n  smp1.u32(numSamples);\n\n  const sno1 = new BEwriter();\n  sno1.u32(sampleIndex);\n\n  const smd1 = new BEwriter();\n  smd1.u32(sampleRate);\n  smd1.u8(0x21);\n  smd1.u8(0);\n  smd1.u8(1);\n  smd1.u8(16);\n  smd1.u32(numSamples);\n  smd1.raw(pcmBytes);\n\n  const name24 = new BEwriter();\n  name24.ascii(name16.slice(0, 24).padEnd(24, ' '), 24);\n\n  const file = new BEwriter();\n  writeChunk(file, 'SMP1', smp1);\n  writeChunk(file, 'SNO1', sno1);\n  writeChunk(file, 'SMD1', smd1);\n  writeChunk(file, 'NAME', name24);\n  return file.toUint8Array();\n}\n\nfunction buildKMP(multiName, zones, ksfFilenames) {\n  const nameClean = (multiName || 'MULTI').slice(0, 16);\n  const n = zones.length;\n\n  const msp1 = new BEwriter();\n  msp1.ascii(nameClean, 16);\n  msp1.u8(n & 0xFF);\n  msp1.u8(1);\n\n  const mno1 = new BEwriter();\n  mno1.u32(0);\n\n  const rlp1 = new BEwriter();\n  zones.forEach((z, i) => {\n    rlp1.u8(z.rootNote & 0x7F);\n    rlp1.u8(z.keyHi & 0x7F);\n    rlp1.u8(0);\n    rlp1.u8(0);\n    rlp1.u8(64);\n    rlp1.u8(0);\n    rlp1.ascii(ksfFilenames[i].toUpperCase().slice(0, 12).padEnd(12, '\\0'), 12);\n  });\n\n  const rlp2 = new BEwriter();\n  for (let i = 0; i < n * 4; i++) rlp2.u8(0);\n\n  const rlp3 = new BEwriter();\n  for (let i = 0; i < n * 6; i++) rlp3.u8(0);\n\n  const name24 = new BEwriter();\n  name24.ascii(nameClean.padEnd(24, ' '), 24);\n\n  const file = new BEwriter();\n  writeChunk(file, 'MSP1', msp1);\n  writeChunk(file, 'MNO1', mno1);\n  writeChunk(file, 'RLP1', rlp1);\n  writeChunk(file, 'RLP2', rlp2);\n  writeChunk(file, 'RLP3', rlp3);\n  writeChunk(file, 'NAME', name24);\n  return file.toUint8Array();\n}\n\n// ================================================================\n// 9. CREADOR DE SAMPLES\n// ================================================================\nconst NUM_SLOTS_CREADOR = 9;\n\nlet audioCtxCreador = null;\n\nlet sampleSlots = new Array(NUM_SLOTS_CREADOR).fill(null);\n // {name, audioBuf, sampleRate, channels, bitDepth, hasLoop, loopStart, loopEnd, duration, sizeBytes, rootNote, keyLo, keyHi, trimStart, trimEnd}\nlet kbOctaveCreador = 4;\n\nlet activeNotesCreador = new Map();\n\nlet targetSlotForLoadCreador = null;\n\nlet wavQueueCreador = [];\n\nlet pendingWavCreador = null;\n\nlet draggingNoteSlotCreador = null;\n\nlet selectedSlotIdxCreador = null;\n\nlet gripDragStateCreador = null;\n // { which: 'lo'|'hi' }\n\n// ---- Persistencia local (para poder cerrar y regresar a seguir editando) ----\nconst STORAGE_KEY_CREADOR = 'creadorSamplesBank_v1';\n\nfunction floatToInt16Creador(f32) {\n  const out = new Int16Array(f32.length);\n  for (let i = 0; i < f32.length; i++) {\n    const s = Math.max(-1, Math.min(1, f32[i]));\n    out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;\n  }\n  return out;\n}\n\nfunction int16ToFloatCreador(i16) {\n  const out = new Float32Array(i16.length);\n  for (let i = 0; i < i16.length; i++) out[i] = i16[i] / (i16[i] < 0 ? 0x8000 : 0x7FFF);\n  return out;\n}\n\nfunction bufToBase64Creador(buf) {\n  let binary = '';\n  const bytes = new Uint8Array(buf);\n  const chunk = 0x8000;\n  for (let i = 0; i < bytes.length; i += chunk) {\n    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));\n  }\n  return btoa(binary);\n}\n\nfunction base64ToBufCreador(b64) {\n  const binary = atob(b64);\n  const bytes = new Uint8Array(binary.length);\n  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);\n  return bytes.buffer;\n}\n\nfunction saveBankToStorageCreador() {\n  try {\n    const data = sampleSlots.map(slot => {\n      if (!slot) return null;\n      const ch0 = slot.audioBuf.getChannelData(0);\n      const int16 = floatToInt16Creador(ch0);\n      return {\n        name: slot.name, sampleRate: slot.sampleRate, channels: slot.channels, bitDepth: slot.bitDepth,\n        hasLoop: slot.hasLoop, loopStart: slot.loopStart, loopEnd: slot.loopEnd, duration: slot.duration,\n        sizeBytes: slot.sizeBytes, rootNote: slot.rootNote, keyLo: slot.keyLo, keyHi: slot.keyHi,\n        trimStart: slot.trimStart, trimEnd: slot.trimEnd,\n        pcm: bufToBase64Creador(int16.buffer)\n      };\n    });\n    localStorage.setItem(STORAGE_KEY_CREADOR, JSON.stringify({ slots: data, savedAt: Date.now() }));\n  } catch (e) {\n    console.warn('No se pudo guardar el banco de samples en memoria local:', e);\n  }\n}\n\nfunction loadBankFromStorageCreador() {\n  try {\n    const raw = localStorage.getItem(STORAGE_KEY_CREADOR);\n    if (!raw) return;\n    const parsed = JSON.parse(raw);\n    if (!parsed || !Array.isArray(parsed.slots)) return;\n    const ctx = getCtxCreador();\n    const restored = new Array(NUM_SLOTS_CREADOR).fill(null);\n    parsed.slots.forEach((s, i) => {\n      if (!s || i >= NUM_SLOTS_CREADOR) return;\n      const int16 = new Int16Array(base64ToBufCreador(s.pcm));\n      const floatData = int16ToFloatCreador(int16);\n      const buf = ctx.createBuffer(1, Math.max(1, floatData.length), s.sampleRate || 44100);\n      buf.getChannelData(0).set(floatData);\n      restored[i] = {\n        name: s.name, audioBuf: buf, sampleRate: s.sampleRate, channels: s.channels, bitDepth: s.bitDepth,\n        hasLoop: s.hasLoop, loopStart: s.loopStart, loopEnd: s.loopEnd, duration: s.duration, sizeBytes: s.sizeBytes,\n        rootNote: s.rootNote, keyLo: s.keyLo, keyHi: s.keyHi, trimStart: s.trimStart, trimEnd: s.trimEnd\n      };\n    });\n    sampleSlots = restored;\n  } catch (e) {\n    console.warn('No se pudo restaurar el banco de samples guardado:', e);\n  }\n}\n\n\nfunction getCtxCreador() {\n  if (!audioCtxCreador) audioCtxCreador = new (window.AudioContext || window.webkitAudioContext)();\n  if (audioCtxCreador.state === 'suspended') audioCtxCreador.resume();\n  return audioCtxCreador;\n}\n\nfunction setStatusCreador(txt, cls) {\n  const el = document.getElementById('status-creador');\n  el.textContent = txt;\n  el.className = 'status ' + (cls || 'idle');\n}\n\nfunction midiToNoteNameCreador(n) {\n  n = Math.max(0, Math.min(127, n | 0));\n  return NOTE_NAMES_REPRO[n % 12] + Math.floor(n / 12 - 1);\n}\n\nfunction updateReproductorListCreador(){\n  const el=document.getElementById('reproductor-like-list'); if(!el) return;\n  const slots=sampleSlots.filter(s=>s).sort((a,b)=>a.rootNote-b.rootNote);\n  if(!slots.length){ el.style.display='none'; return; }\n  el.style.display='block';\n  el.innerHTML = slots.map(s=>{ const name=(s.name||'').slice(0,18).padEnd(18,' '); const note=midiToNoteNameCreador(s.rootNote).padStart(3,' '); const range=(s.keyLo+'-'+s.keyHi).padStart(6,' '); return `${name} ${note} · ${range}`; }).join('<br>');\n}\n\nfunction updateFooterCreador() {\n  const count = sampleSlots.filter(s => s).length;\n  document.getElementById('footer-status-creador').textContent = count + '/' + NUM_SLOTS_CREADOR + ' muestras cargadas';\n  const hasAny = count > 0;\n  document.getElementById('btn-export-sf2-creador').disabled = !hasAny;\n  document.getElementById('btn-export-kmp-creador').disabled = !hasAny;\n  document.getElementById('btn-export-nkireal-creador').disabled = !hasAny;\n}\n\n// ---- Parseo de metadatos WAV (fmt + smpl para loop/nota raíz) ----\nfunction parseWAVMetaCreador(ab) {\n  const dv = new DataView(ab);\n  const u8 = new Uint8Array(ab);\n  function str4(off) { return String.fromCharCode(u8[off], u8[off+1], u8[off+2], u8[off+3]); }\n  if (ab.byteLength < 12 || str4(0) !== 'RIFF' || str4(8) !== 'WAVE') {\n    throw new Error('No es un archivo WAV válido');\n  }\n  let offset = 12;\n  let fmt = null, dataInfo = null, smpl = null, inst = null;\n  while (offset + 8 <= ab.byteLength) {\n    const id = str4(offset);\n    const size = dv.getUint32(offset + 4, true);\n    const bodyStart = offset + 8;\n    if (bodyStart + size > ab.byteLength) break;\n    if (id === 'fmt ') {\n      fmt = { audioFormat: dv.getUint16(bodyStart, true), numChannels: dv.getUint16(bodyStart + 2, true), sampleRate: dv.getUint32(bodyStart + 4, true), bitsPerSample: dv.getUint16(bodyStart + 14, true) };\n    } else if (id === 'data') {\n      dataInfo = { offset: bodyStart, size };\n    } else if (id === 'smpl' && bodyStart + 36 <= ab.byteLength) {\n      const rootNote = dv.getUint32(bodyStart + 12, true);\n      const numLoops = dv.getUint32(bodyStart + 28, true);\n      let loopStart=null, loopEnd=null;\n      if (numLoops>0 && bodyStart+36+16<=ab.byteLength){ const lo=bodyStart+36; loopStart=dv.getUint32(lo+8,true); loopEnd=dv.getUint32(lo+12,true); }\n      smpl = { rootNote, numLoops, loopStart, loopEnd, source:'smpl' };\n    } else if (id === 'inst' && size>=1){\n      inst = { rootNote: u8[bodyStart], source:'inst' };\n    }\n    offset = bodyStart + size + (size % 2);\n  }\n  if (!fmt || !dataInfo) throw new Error('El WAV no tiene datos de audio válidos');\n  const bytesPerSample = fmt.bitsPerSample / 8 || 2;\n  const numFrames = Math.floor(dataInfo.size / (bytesPerSample * (fmt.numChannels || 1)));\n  const duration = numFrames / (fmt.sampleRate || 44100);\n  return { fmt, dataInfo, smpl, inst, numFrames, duration };\n}\n\nfunction detectNoteFromFilenameCreador(filename){\n  const name=filename.toLowerCase();\n  const noteMap={c:0,'c#':1,db:1,d:2,'d#':3,eb:3,e:4,f:5,'f#':6,gb:6,g:7,'g#':8,ab:8,a:9,'a#':10,bb:10,b:11};\n  const regex=/([a-g])(#|b|_)?([0-8])(?!\\d)/g;\n  let m; while((m=regex.exec(name))!==null){\n    let ns=m[1]; const sep=m[2]; const oct=parseInt(m[3]);\n    if(sep==='#'||sep==='_') ns=ns+'#'; else if(sep==='b') ns=ns+'b';\n    if(noteMap.hasOwnProperty(ns)){ const midi=(oct+1)*12+noteMap[ns]; if(midi>=0&&midi<=127) return {rootNote:midi, source:'filename ('+m[0].toUpperCase()+')'}; }\n  }\n  return null;\n}\n\nfunction parseRangeFromFilenameCreador(filename){\n  const name = filename.toLowerCase();\n  // Pattern 1: MIDI numbers 0-59, 60-61, 62-64 etc\n  let m = name.match(/(\\d{1,3})\\s*[-_a]\\s*(\\d{1,3})/);\n  if(m){\n    const lo = parseInt(m[1]); const hi = parseInt(m[2]);\n    if(lo>=0 && lo<=127 && hi>=0 && hi<=127 && lo<=hi && (hi-lo)<=24){\n      return {keyLo: lo, keyHi: hi, source: 'MIDI range '+lo+'-'+hi};\n    }\n  }\n  // Pattern 2: Note range C1-B2, C3-E3, C5-A#6 etc\n  const noteMap={c:0,'c#':1,db:1,d:2,'d#':3,eb:3,e:4,f:5,'f#':6,gb:6,g:7,'g#':8,ab:8,a:9,'a#':10,bb:10,b:11};\n  // Look for two notes separated by - : c3-e3, c3-b2, c5-a#6\n  const noteRangeRegex = /([a-g][#b]?[0-8])\\s*[-_to]+\\s*([a-g][#b]?[0-8])/gi;\n  let matches = [...name.matchAll(noteRangeRegex)];\n  if(matches.length>0){\n    const last = matches[matches.length-1]; // take last occurrence\n    const n1 = last[1].toLowerCase(); const n2 = last[2].toLowerCase();\n    const m1 = n1.match(/([a-g][#b]?)([0-8])/); const m2 = n2.match(/([a-g][#b]?)([0-8])/);\n    if(m1 && m2 && noteMap.hasOwnProperty(m1[1]) && noteMap.hasOwnProperty(m2[1])){\n      const midi1 = (parseInt(m1[2])+1)*12 + noteMap[m1[1]];\n      const midi2 = (parseInt(m2[2])+1)*12 + noteMap[m2[1]];\n      if(midi1>=0 && midi1<=127 && midi2>=0 && midi2<=127){\n        return {keyLo: Math.min(midi1,midi2), keyHi: Math.max(midi1,midi2), source: 'Note range '+last[1].toUpperCase()+'-'+last[2].toUpperCase()};\n      }\n    }\n  }\n  return null;\n}\n\nfunction smartAssignRangesCreador(){\n  const MAX_SPREAD = 3; // como tu SF2: 72-78 son 6 teclas = +-3 alrededor\n  const indexed = sampleSlots.map((s,i)=> s ? {s,i} : null).filter(x=>x).sort((a,b)=>a.s.rootNote - b.s.rootNote);\n  if(!indexed.length) return;\n  if(indexed.length===1){\n    const s = indexed[0].s;\n    if(!s.rangeSource){\n      s.keyLo = Math.max(0, s.rootNote - MAX_SPREAD);\n      s.keyHi = Math.min(127, s.rootNote + MAX_SPREAD + 3);\n    }\n    return;\n  }\n  for(let k=0;k<indexed.length;k++){\n    const item = indexed[k];\n    const range = parseRangeFromFilenameCreador(item.s.name + ' ' + item.s.originalFilename || '');\n    if(range){\n      item.s.keyLo = range.keyLo;\n      item.s.keyHi = range.keyHi;\n      item.s.rangeSource = range.source;\n    }\n  }\n  for(let k=0;k<indexed.length;k++){\n    const curr = indexed[k].s;\n    const prev = k>0 ? indexed[k-1].s : null;\n    const next = k<indexed.length-1 ? indexed[k+1].s : null;\n    if(curr.rangeSource) continue;\n    let lo, hi;\n    if(prev && next){\n      const midPrev = Math.floor((prev.rootNote + curr.rootNote)/2);\n      const midNext = Math.floor((curr.rootNote + next.rootNote)/2);\n      lo = Math.max(curr.rootNote - MAX_SPREAD, midPrev + 1);\n      hi = Math.min(curr.rootNote + MAX_SPREAD, midNext);\n      if(hi < lo) hi = lo;\n    } else if(prev){\n      const midPrev = Math.floor((prev.rootNote + curr.rootNote)/2);\n      lo = Math.max(curr.rootNote - MAX_SPREAD, midPrev + 1);\n      hi = Math.min(127, curr.rootNote + MAX_SPREAD + 2);\n    } else if(next){\n      const midNext = Math.floor((curr.rootNote + next.rootNote)/2);\n      lo = Math.max(0, curr.rootNote - MAX_SPREAD - 1);\n      hi = Math.min(curr.rootNote + MAX_SPREAD, midNext);\n    }\n    curr.keyLo = Math.max(0, lo);\n    curr.keyHi = Math.min(127, hi);\n    if(curr.keyLo > curr.rootNote) curr.keyLo = curr.rootNote;\n    if(curr.keyHi < curr.rootNote) curr.keyHi = curr.rootNote;\n  }\n}\n\nfunction getRealRootNoteCreador(meta, filename){\n  if(meta.smpl && meta.smpl.rootNote>=0 && meta.smpl.rootNote<=127) return {rootNote:meta.smpl.rootNote, source:'SMPL chunk', confidence:'alta'};\n  if(meta.inst && meta.inst.rootNote>=0 && meta.inst.rootNote<=127) return {rootNote:meta.inst.rootNote, source:'INST chunk', confidence:'alta'};\n  const fromName=detectNoteFromFilenameCreador(filename);\n  if(fromName) return {rootNote:fromName.rootNote, source:fromName.source, confidence:'media'};\n  return {rootNote:60, source:'Por defecto', confidence:'baja'};\n}\n\n// ---- Selects del modal ----\nfunction populateRootNoteSelectCreador(selected) {\n  const sel = document.getElementById('wi-rootnote');\n  sel.innerHTML = '';\n  for (let n = 0; n <= 127; n++) {\n    const o = document.createElement('option');\n    o.value = n;\n    o.textContent = midiToNoteNameCreador(n) + ' (' + n + ')';\n    sel.appendChild(o);\n  }\n  sel.value = Math.max(0, Math.min(127, selected));\n}\n\nfunction populateSlotSelectCreador(preferredIdx) {\n  const sel = document.getElementById('wi-slot');\n  sel.innerHTML = '';\n  let firstFree = -1;\n  for (let i = 0; i < NUM_SLOTS_CREADOR; i++) {\n    if (firstFree === -1 && !sampleSlots[i]) firstFree = i;\n    const o = document.createElement('option');\n    o.value = i;\n    o.textContent = 'Slot ' + (i + 1) + (sampleSlots[i] ? ' (ocupado: ' + sampleSlots[i].name + ')' : ' (vacío)');\n    sel.appendChild(o);\n  }\n  let idx = preferredIdx !== null && preferredIdx !== undefined ? preferredIdx : (firstFree !== -1 ? firstFree : 0);\n  sel.value = idx;\n}\n\n// ---- Modal de info WAV ----\nfunction openWavInfoModalCreador(meta, file, audioBuf) {\n  const real = getRealRootNoteCreador(meta, file.name);\n  const rootNote = real.rootNote;\n  const isLoop = !!(meta.smpl && meta.smpl.numLoops > 0);\n  document.getElementById('wi-filename').textContent = file.name;\n  const fmtLabel = meta.fmt.audioFormat === 1 ? 'PCM' : meta.fmt.audioFormat === 3 ? 'IEEE Float' : meta.fmt.audioFormat === 0xFFFE ? 'Extensible' : ('Desconocido (' + meta.fmt.audioFormat + ')');\n  document.getElementById('wi-format').textContent = fmtLabel;\n  document.getElementById('wi-channels').textContent = meta.fmt.numChannels === 1 ? 'Mono' : meta.fmt.numChannels === 2 ? 'Estéreo' : (meta.fmt.numChannels + ' canales');\n  document.getElementById('wi-rate').textContent = meta.fmt.sampleRate + ' Hz';\n  document.getElementById('wi-bits').textContent = meta.fmt.bitsPerSample + '-bit';\n  document.getElementById('wi-duration').textContent = meta.duration.toFixed(2) + ' s';\n  document.getElementById('wi-size').textContent = formatSize(file.size);\n  document.getElementById('wi-type').textContent = isLoop\n    ? ('🔁 LOOP (' + meta.smpl.loopStart + ' → ' + meta.smpl.loopEnd + ')')\n    : '▶ NORMAL (one-shot)';\n  populateRootNoteSelectCreador(rootNote);\n  populateSlotSelectCreador(targetSlotForLoadCreador);\n  pendingWavCreador = { meta, file, audioBuf, isLoop };\n  document.getElementById('wav-info-modal').style.display = 'flex';\n}\n\nfunction cancelWavInfoModalCreador() {\n  document.getElementById('wav-info-modal').style.display = 'none';\n  pendingWavCreador = null;\n  targetSlotForLoadCreador = null;\n  processWavQueueCreador();\n}\n\nfunction confirmWavInfoModalCreador() {\n  if (!pendingWavCreador) return;\n  const rootNote = parseInt(document.getElementById('wi-rootnote').value) || 60;\n  const slotIdx = parseInt(document.getElementById('wi-slot').value) || 0;\n  const { meta, file, audioBuf, isLoop } = pendingWavCreador;\n  const rangeInfo = parseRangeFromFilenameCreador(file.name);\n  sampleSlots[slotIdx] = {\n    name: file.name.replace(/\\.[^.]+$/, ''),\n    originalFilename: file.name,\n    audioBuf: audioBuf,\n    sampleRate: meta.fmt.sampleRate,\n    channels: meta.fmt.numChannels,\n    bitDepth: meta.fmt.bitsPerSample,\n    hasLoop: isLoop,\n    loopStart: isLoop ? meta.smpl.loopStart : null,\n    loopEnd: isLoop ? meta.smpl.loopEnd : null,\n    duration: meta.duration,\n    sizeBytes: file.size,\n    rootNote: rootNote,\n    keyLo: rangeInfo ? rangeInfo.keyLo : Math.max(0, rootNote - 3),\n    keyHi: rangeInfo ? rangeInfo.keyHi : Math.min(127, rootNote + 4),\n    rangeSource: rangeInfo ? rangeInfo.source : null,\n    trimStart: 0,\n    trimEnd: audioBuf.length\n  };\n  selectedSlotIdxCreador = slotIdx;\n  document.getElementById('wav-info-modal').style.display = 'none';\n  pendingWavCreador = null;\n  targetSlotForLoadCreador = null;\n  showToast('✅ ' + file.name + ' → slot ' + (slotIdx + 1) + ' (' + midiToNoteNameCreador(rootNote) + '). Toca 🎯 y arrastra ◀▶ en el teclado para ampliar el rango.');\n  // Si hay más de 1 sample y ninguno tiene rango manual, hacer auto-asignación inteligente como en REPRODUCTOR\n  if(sampleSlots.filter(s=>s).length >= 2){\n    // Solo si el usuario cargó varios sin rango marcado, aplicar lógica de reproductor\n    const hasAnyRange = sampleSlots.some(s=> s && s.rangeSource);\n    if(!hasAnyRange){\n      smartAssignRangesCreador();\n    }\n  }\n  renderSlotsCreador();\n  buildKeyboardCreador();\n  updateFooterCreador();\n  updateReproductorListCreador();\n  saveBankToStorageCreador();\n  processWavQueueCreador();\n}\n\nasync function processWavQueueCreador() {\n  if (!wavQueueCreador.length) return;\n  const file = wavQueueCreador.shift();\n  setStatusCreador('Analizando ' + file.name + '...', 'loading');\n  try {\n    const ab = await file.arrayBuffer();\n    const meta = parseWAVMetaCreador(ab.slice(0));\n    const ctx = getCtxCreador();\n    const audioBuf = await ctx.decodeAudioData(ab);\n    setStatusCreador('📌 Revisa la info y confirma el slot', 'idle');\n    openWavInfoModalCreador(meta, file, audioBuf);\n  } catch (err) {\n    setStatusCreador('Error: ' + err.message, 'error');\n    showToast('❌ ' + file.name + ': ' + err.message);\n    console.error(err);\n    processWavQueueCreador();\n  }\n}\n\ndocument.getElementById('wav-input-creador').addEventListener('change', function(e) {\n  const files = Array.from(e.target.files);\n  e.target.value = '';\n  if (!files.length) return;\n  wavQueueCreador.push(...files);\n  if (!pendingWavCreador) processWavQueueCreador();\n});\n\nfunction triggerWavLoadForSlotCreador(idx) {\n  targetSlotForLoadCreador = idx;\n  document.getElementById('wav-input-creador').click();\n}\n\n// ---- Slots: render ----\nfunction renderSlotsCreador() {\n  const grid = document.getElementById('slots-grid-creador');\n  grid.innerHTML = '';\n  for (let i = 0; i < NUM_SLOTS_CREADOR; i++) {\n    const slot = sampleSlots[i];\n    const card = document.createElement('div');\n    if (!slot) {\n      card.className = 'slot-card empty';\n      card.innerHTML = '<div class=\"slot-num\">' + (i + 1) + '</div>+';\n      card.onclick = () => triggerWavLoadForSlotCreador(i);\n      grid.appendChild(card);\n      continue;\n    }\n    card.className = 'slot-card filled' + (i === selectedSlotIdxCreador ? ' selected' : '');\n    const rangeTxt = slot.keyLo === slot.keyHi\n      ? ('Nota: ' + midiToNoteNameCreador(slot.keyLo) + ' | Root: ' + midiToNoteNameCreador(slot.rootNote))\n      : ('Rango: ' + midiToNoteNameCreador(slot.keyLo) + '–' + midiToNoteNameCreador(slot.keyHi) + ' | Root: ' + midiToNoteNameCreador(slot.rootNote));\n    card.innerHTML = `\n      <div class=\"slot-num\">${i + 1}</div>\n      <div class=\"slot-note-row\">\n        <div class=\"note-adj-btn minus\" onclick=\"event.stopPropagation();adjustRootNoteCreador(${i},-1)\">−</div>\n        <div class=\"slot-note-badge\" data-slot=\"${i}\">${midiToNoteNameCreador(slot.rootNote)}</div>\n        <div class=\"note-adj-btn plus\" onclick=\"event.stopPropagation();adjustRootNoteCreador(${i},1)\">+</div>\n      </div>\n      <div class=\"slot-name\" title=\"${slot.name}\">${slot.name}</div>\n      <div class=\"slot-range\">${rangeTxt}</div>\n      <div class=\"slot-meta\">${slot.sampleRate}Hz · ${slot.bitDepth}b · ${slot.duration.toFixed(1)}s · <span class=\"${slot.hasLoop ? 'loop' : 'oneshot'}\">${slot.hasLoop ? '🔁 LOOP' : '▶ NORMAL'}</span></div>\n      <div class=\"slot-actions\">\n        <div class=\"slot-btn play\" id=\"play-btn-creador-${i}\" onclick=\"event.stopPropagation();previewSlotCreador(${i})\">${previewIdxCreador === i ? '⏹ Parar' : '▶ Oír'}</div>\n        <div class=\"slot-actions-row2\">\n          <div class=\"slot-btn sel\" onclick=\"event.stopPropagation();toggleSelectSlotCreador(${i})\">🎯 Rango</div>\n          <div class=\"slot-btn del\" onclick=\"event.stopPropagation();deleteSlotCreador(${i})\">🗑 Borrar</div>\n        </div>\n      </div>\n    `;\n    grid.appendChild(card);\n    attachNoteBadgeDragCreador(card.querySelector('.slot-note-badge'), i);\n  }\n}\n\nfunction adjustRootNoteCreador(idx, delta) {\n  const slot = sampleSlots[idx];\n  if (!slot) return;\n  const newRoot = slot.rootNote + delta;\n  if (newRoot < 0 || newRoot > 127) { showToast('⚠️ Límite del teclado (0–127)'); return; }\n  const newLo = slot.keyLo + delta, newHi = slot.keyHi + delta;\n  if (newLo < 0 || newHi > 127) { showToast('⚠️ El rango se sale del teclado'); return; }\n  const conflict = sampleSlots.some((s, i) => s && i !== idx && !(newHi < s.keyLo || newLo > s.keyHi));\n  if (conflict) { showToast('⚠️ Esa nota ya la usa otra muestra'); return; }\n  slot.rootNote = newRoot;\n  slot.keyLo = newLo;\n  slot.keyHi = newHi;\n  renderSlotsCreador();\n  buildKeyboardCreador();\n  saveBankToStorageCreador();\n}\n\nfunction toggleSelectSlotCreador(idx) {\n  const wasSelected = selectedSlotIdxCreador === idx;\n  selectedSlotIdxCreador = wasSelected ? null : idx;\n  if(selectedSlotIdxCreador !== null && sampleSlots[selectedSlotIdxCreador]){\n    const slot = sampleSlots[selectedSlotIdxCreador];\n    const targetOct = Math.floor(slot.keyLo / 12) - 1;\n    if(targetOct >=0 && targetOct <=7 && targetOct !== kbOctaveCreador){\n      kbOctaveCreador = targetOct;\n      document.getElementById('oct-val-creador').textContent = 'C' + kbOctaveCreador;\n    }\n  }\n  renderSlotsCreador();\n  buildKeyboardCreador();\n  updateKbHintCreador();\n}\n\nfunction updateKbHintCreador() {\n  const el = document.getElementById('kb-voice-creador');\n  if (selectedSlotIdxCreador !== null && sampleSlots[selectedSlotIdxCreador]) {\n    el.textContent = '🎯 Slot ' + (selectedSlotIdxCreador + 1) + ' seleccionado: arrastra ◀ ▶ para ampliar/reducir su rango';\n  } else {\n    el.textContent = '';\n  }\n}\n\nlet previewSourceCreador = null;\n\nlet previewIdxCreador = null;\n\nfunction updatePlayButtonUICreador(idx, playing) {\n  const btn = document.getElementById('play-btn-creador-' + idx);\n  if (!btn) return;\n  btn.textContent = playing ? '⏹ Parar' : '▶ Oír';\n  btn.classList.toggle('playing', playing);\n}\n\nfunction stopPreviewCreador() {\n  if (previewSourceCreador) {\n    try { previewSourceCreador.stop(); } catch (e) {}\n    previewSourceCreador = null;\n  }\n  if (previewIdxCreador !== null) {\n    updatePlayButtonUICreador(previewIdxCreador, false);\n    previewIdxCreador = null;\n  }\n}\n\nfunction previewSlotCreador(idx) {\n  const slot = sampleSlots[idx];\n  if (!slot) return;\n  // Si ya está sonando este mismo slot, el botón funciona como \"Parar\".\n  if (previewIdxCreador === idx) {\n    stopPreviewCreador();\n    return;\n  }\n  // Si sonaba otro slot, se detiene primero.\n  stopPreviewCreador();\n  const ctx = getCtxCreador();\n  const src = ctx.createBufferSource();\n  src.buffer = slot.audioBuf;\n  const _lf = loopFramesCreador(slot);\n  if (_lf) { src.loop = true; src.loopStart = (slot.trimStart + _lf.start) / slot.audioBuf.sampleRate; src.loopEnd = (slot.trimStart + _lf.end) / slot.audioBuf.sampleRate; }\n  const gain = ctx.createGain();\n  gain.gain.value = 0.9;\n  src.connect(gain);\n  gain.connect(ctx.destination);\n  const offsetSec = slot.trimStart / slot.audioBuf.sampleRate;\n  const durSec = (slot.trimEnd - slot.trimStart) / slot.audioBuf.sampleRate;\n  src.onended = () => {\n    if (previewIdxCreador === idx) {\n      previewIdxCreador = null;\n      previewSourceCreador = null;\n      updatePlayButtonUICreador(idx, false);\n    }\n  };\n  previewSourceCreador = src;\n  previewIdxCreador = idx;\n  updatePlayButtonUICreador(idx, true);\n  try { if (_lf) src.start(0, offsetSec); else src.start(0, offsetSec, durSec); } catch (e) {}\n}\n\nfunction deleteSlotCreador(idx) {\n  if (previewIdxCreador === idx) stopPreviewCreador();\n  sampleSlots[idx] = null;\n  if (selectedSlotIdxCreador === idx) selectedSlotIdxCreador = null;\n  renderSlotsCreador();\n  buildKeyboardCreador();\n  updateFooterCreador();\n  updateKbHintCreador();\n  saveBankToStorageCreador();\n  showToast('🗑️ Slot ' + (idx + 1) + ' vaciado');\n}\n\nfunction clearAllCreador() {\n  stopAllNotesCreador();\n  stopPreviewCreador();\n  sampleSlots = new Array(NUM_SLOTS_CREADOR).fill(null);\n  wavQueueCreador = [];\n  pendingWavCreador = null;\n  selectedSlotIdxCreador = null;\n  document.getElementById('wav-info-modal').style.display = 'none';\n  renderSlotsCreador();\n  buildKeyboardCreador();\n  updateFooterCreador();\n  updateKbHintCreador();\n  setStatusCreador('📌 Carga uno o varios WAV — se reparten en los 9 slots', 'idle');\n  try { localStorage.removeItem(STORAGE_KEY_CREADOR); } catch (e) {}\n  showToast('🧹 Banco de samples limpiado');\n}\n\n// ---- Arrastrar la nota asignada de un slot sobre el teclado ----\nfunction attachNoteBadgeDragCreador(el, idx) {\n  function onStart(e) {\n    e.preventDefault(); e.stopPropagation();\n    draggingNoteSlotCreador = idx;\n    el.classList.add('dragging');\n  }\n  el.addEventListener('touchstart', onStart, { passive: false });\n  el.addEventListener('mousedown', onStart);\n}\n\nfunction findMidiFromPointCreador(x, y) {\n  const els = document.elementsFromPoint(x, y);\n  for (const el of els) {\n    if (el.classList && el.classList.contains('key') && el.closest('#keyboard-creador')) {\n      const n = parseInt(el.dataset.midi);\n      if (!isNaN(n)) return { note: n, el };\n    }\n  }\n  return null;\n}\n\nfunction clearDragTargetHighlightCreador() {\n  document.querySelectorAll('#keyboard-creador .key.drag-target').forEach(k => k.classList.remove('drag-target'));\n}\n\nfunction handleNoteDragMoveCreador(clientX, clientY) {\n  clearDragTargetHighlightCreador();\n  const found = findMidiFromPointCreador(clientX, clientY);\n  if (found) found.el.classList.add('drag-target');\n}\n\nfunction finishNoteDragCreador(clientX, clientY) {\n  const idx = draggingNoteSlotCreador;\n  draggingNoteSlotCreador = null;\n  clearDragTargetHighlightCreador();\n  document.querySelectorAll('.slot-note-badge.dragging').forEach(b => b.classList.remove('dragging'));\n  if (idx === null || idx === undefined) return;\n  const found = findMidiFromPointCreador(clientX, clientY);\n  if (!found) return;\n  const newNote = found.note;\n  const slot = sampleSlots[idx];\n  if (!slot || slot.rootNote === newNote) return;\n  const delta = newNote - slot.rootNote;\n  const newLo = slot.keyLo + delta, newHi = slot.keyHi + delta;\n  if (newLo < 0 || newHi > 127) { showToast('⚠️ Ese rango se sale del teclado'); return; }\n  const conflict = sampleSlots.some((s, i) => s && i !== idx && !(newHi < s.keyLo || newLo > s.keyHi));\n  if (conflict) { showToast('⚠️ Ahí se cruza con otra muestra'); return; }\n  slot.rootNote = newNote;\n  slot.keyLo = newLo;\n  slot.keyHi = newHi;\n  selectedSlotIdxCreador = idx;\n  showToast('🎯 Muestra movida a ' + midiToNoteNameCreador(newNote));\n  renderSlotsCreador();\n  buildKeyboardCreador();\n  updateKbHintCreador();\n  saveBankToStorageCreador();\n}\n\ndocument.addEventListener('touchmove', function(e) {\n  if (draggingNoteSlotCreador === null) return;\n  e.preventDefault();\n  const t = e.touches[0];\n  handleNoteDragMoveCreador(t.clientX, t.clientY);\n}, { passive: false });\n\ndocument.addEventListener('mousemove', function(e) {\n  if (draggingNoteSlotCreador === null) return;\n  handleNoteDragMoveCreador(e.clientX, e.clientY);\n});\n\ndocument.addEventListener('touchend', function(e) {\n  if (draggingNoteSlotCreador === null) return;\n  const t = e.changedTouches[0];\n  finishNoteDragCreador(t.clientX, t.clientY);\n});\n\ndocument.addEventListener('mouseup', function(e) {\n  if (draggingNoteSlotCreador === null) return;\n  finishNoteDragCreador(e.clientX, e.clientY);\n});\n\n// ---- Grips ◀ ▶ para ampliar/reducir el rango de teclas del slot seleccionado ----\nfunction renderRangeOverlayCreador() {\n  const kb = document.getElementById('keyboard-creador');\n  if (!kb) return;\n  kb.querySelectorAll('.range-overlay, .range-grip').forEach(e => e.remove());\n  if (selectedSlotIdxCreador === null) return;\n  if (!sampleSlots[selectedSlotIdxCreador]) return;\n  const overlay = document.createElement('div');\n  overlay.className = 'range-overlay';\n  kb.appendChild(overlay);\n  const gripL = document.createElement('div');\n  gripL.className = 'range-grip left';\n  gripL.textContent = '◀';\n  kb.appendChild(gripL);\n  attachGripDragCreador(gripL, 'lo');\n  const gripR = document.createElement('div');\n  gripR.className = 'range-grip right';\n  gripR.textContent = '▶';\n  kb.appendChild(gripR);\n  attachGripDragCreador(gripR, 'hi');\n  requestAnimationFrame(()=>{ requestAnimationFrame(()=>{ updateRangeOverlayPositionCreador(); }); });\n}\n\n// Solo mueve los grips/overlay que YA existen (no los recrea) — se usa durante el\n// arrastre para que el dedo no pierda el elemento que está tocando.\nfunction updateRangeOverlayPositionCreador() {\n  const kb = document.getElementById('keyboard-creador');\n  if (!kb) return;\n  const overlay = kb.querySelector('.range-overlay');\n  const gripL = kb.querySelector('.range-grip.left');\n  const gripR = kb.querySelector('.range-grip.right');\n  if (!overlay || !gripL || !gripR) return;\n  if (selectedSlotIdxCreador === null) return;\n  const slot = sampleSlots[selectedSlotIdxCreador];\n  if (!slot) return;\n  const keys = kb.querySelectorAll('.key');\n  if (!keys.length) return;\n  let visMin = Infinity, visMax = -Infinity;\n  keys.forEach(k => { const m = parseInt(k.dataset.midi); if (m < visMin) visMin = m; if (m > visMax) visMax = m; });\n  // Si el slot está fuera de la vista, ajustar octava automáticamente\n  if(slot.keyLo > visMax || slot.keyHi < visMin){\n    const targetOct = Math.floor(slot.keyLo / 12) - 1;\n    if(targetOct !== kbOctaveCreador){\n      kbOctaveCreador = Math.min(7, Math.max(0, targetOct));\n      document.getElementById('oct-val-creador').textContent = 'C' + kbOctaveCreador;\n      buildKeyboardCreador();\n      return;\n    }\n  }\n  const loMidi = Math.max(slot.keyLo, visMin);\n  const hiMidi = Math.min(slot.keyHi, visMax);\n  if (loMidi > hiMidi) { \n    // No visible, pero no ocultar, intentar mostrar lo que se pueda\n    overlay.style.display = 'none'; \n    gripL.style.display = 'none'; \n    gripR.style.display = 'none'; \n    return; \n  }\n  const loEl = kb.querySelector('[data-midi=\"' + loMidi + '\"]');\n  const hiEl = kb.querySelector('[data-midi=\"' + hiMidi + '\"]');\n  if (!loEl || !hiEl) {\n    overlay.style.display = 'none';\n    return;\n  }\n  overlay.style.display = 'block';\n  gripL.style.display = 'flex';\n  gripR.style.display = 'flex';\n  const left = loEl.offsetLeft;\n  const right = hiEl.offsetLeft + hiEl.offsetWidth;\n  overlay.style.left = left + 'px';\n  overlay.style.width = Math.max(2, right - left) + 'px';\n  overlay.style.top = '0px';\n  overlay.style.height = '100%';\n  gripL.style.left = (left - 14) + 'px';\n  gripR.style.left = (right - 14) + 'px';\n  gripL.style.top = '-10px';\n  gripR.style.top = '-10px';\n}\n\nfunction attachGripDragCreador(el, which) {\n  function onStart(e) {\n    e.preventDefault(); e.stopPropagation();\n    gripDragStateCreador = { which };\n    el.classList.add('active');\n  }\n  el.addEventListener('touchstart', onStart, { passive: false });\n  el.addEventListener('mousedown', onStart);\n}\n\nfunction handleGripDragMoveCreador(clientX, clientY) {\n  const slot = sampleSlots[selectedSlotIdxCreador];\n  if (!slot) return;\n  const found = findMidiFromPointCreador(clientX, clientY);\n  if (!found) return;\n  const targetNote = found.note;\n  if (gripDragStateCreador.which === 'hi') {\n    let limit = 127;\n    for (let n = slot.keyLo; n <= 127; n++) {\n      const owner = sampleSlots.findIndex((s, i) => s && i !== selectedSlotIdxCreador && n >= s.keyLo && n <= s.keyHi);\n      if (owner !== -1) { limit = n - 1; break; }\n    }\n    slot.keyHi = Math.max(slot.keyLo, Math.min(targetNote, limit));\n  } else {\n    let limit = 0;\n    for (let n = slot.keyHi; n >= 0; n--) {\n      const owner = sampleSlots.findIndex((s, i) => s && i !== selectedSlotIdxCreador && n >= s.keyLo && n <= s.keyHi);\n      if (owner !== -1) { limit = n + 1; break; }\n    }\n    slot.keyLo = Math.min(slot.keyHi, Math.max(targetNote, limit));\n  }\n  updateRangeOverlayPositionCreador();\n  markKeysWithSamplesCreador();\n}\n\ndocument.addEventListener('touchmove', function(e) {\n  if (!gripDragStateCreador) return;\n  e.preventDefault();\n  const t = e.touches[0];\n  handleGripDragMoveCreador(t.clientX, t.clientY);\n}, { passive: false });\n\ndocument.addEventListener('mousemove', function(e) {\n  if (!gripDragStateCreador) return;\n  handleGripDragMoveCreador(e.clientX, e.clientY);\n});\n\ndocument.addEventListener('touchend', function() {\n  if (!gripDragStateCreador) return;\n  gripDragStateCreador = null;\n  document.querySelectorAll('#keyboard-creador .range-grip.active').forEach(g => g.classList.remove('active'));\n  renderSlotsCreador();\n  saveBankToStorageCreador();\n});\n\ndocument.addEventListener('mouseup', function() {\n  if (!gripDragStateCreador) return;\n  gripDragStateCreador = null;\n  document.querySelectorAll('#keyboard-creador .range-grip.active').forEach(g => g.classList.remove('active'));\n  renderSlotsCreador();\n  saveBankToStorageCreador();\n});\n\n// ---- Teclado del Creador (idéntico en estilo al resto) ----\nfunction buildKeyboardCreador() {\n  const kb = document.getElementById('keyboard-creador');\n  if (!kb) return;\n  kb.innerHTML = '';\n  const W_COUNT = 14;\n  const kbW = kb.offsetWidth || 320;\n  const gap = 2;\n  const wW = Math.floor((kbW - (W_COUNT - 1) * gap) / W_COUNT);\n  const bW = Math.floor(wW * 0.6);\n  const wH = 50, bH = 32;\n  let wi = 0;\n  for (let oc = 0; oc < 2; oc++) {\n    for (let i = 0; i < 7; i++) {\n      const note = (kbOctaveCreador + oc) * 12 + WHITE_REPRO[i];\n      const k = document.createElement('div');\n      k.className = 'key white';\n      k.dataset.midi = note;\n      k.style.cssText = `left:${wi * (wW + gap)}px;width:${wW}px;height:${wH}px;`;\n      const lbl = document.createElement('div');\n      lbl.className = 'key-label';\n      lbl.textContent = NOTE_NAMES_REPRO[WHITE_REPRO[i]] + (kbOctaveCreador + oc);\n      k.appendChild(lbl);\n      addKeyCreador(k, note);\n      kb.appendChild(k);\n      wi++;\n    }\n  }\n  wi = 0;\n  for (let oc = 0; oc < 2; oc++) {\n    for (let i = 0; i < 7; i++) {\n      if (BLACK_REPRO[i] === null) { wi++; continue; }\n      const note = (kbOctaveCreador + oc) * 12 + BLACK_REPRO[i];\n      const k = document.createElement('div');\n      k.className = 'key black';\n      k.dataset.midi = note;\n      k.style.cssText = `left:${wi * (wW + gap) + Math.floor(wW * 0.65)}px;width:${bW}px;height:${bH}px;`;\n      addKeyCreador(k, note);\n      kb.appendChild(k);\n      wi++;\n    }\n  }\n  markKeysWithSamplesCreador();\n  renderRangeOverlayCreador();\n}\n\nfunction markKeysWithSamplesCreador() {\n  const kb = document.getElementById('keyboard-creador');\n  if (!kb) return;\n  kb.querySelectorAll('.key').forEach(k => k.classList.remove('has-sample'));\n  sampleSlots.forEach(slot => {\n    if (!slot) return;\n    for (let n = slot.keyLo; n <= slot.keyHi; n++) {\n      const el = kb.querySelector('[data-midi=\"' + n + '\"]');\n      if (el) el.classList.add('has-sample');\n    }\n  });\n}\n\nfunction addKeyCreador(el, note) {\n  el.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); el.classList.add('pressed'); playNoteCreador(note); }, { passive: false });\n  el.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); el.classList.remove('pressed'); stopNoteCreador(note); }, { passive: false });\n  el.addEventListener('touchcancel', () => { el.classList.remove('pressed'); stopNoteCreador(note); });\n  el.addEventListener('mousedown', () => { el.classList.add('pressed'); playNoteCreador(note); });\n  el.addEventListener('mouseup', () => { el.classList.remove('pressed'); stopNoteCreador(note); });\n  el.addEventListener('mouseleave', () => { el.classList.remove('pressed'); stopNoteCreador(note); });\n}\n\nfunction changeOctCreador(d) {\n  stopAllNotesCreador();\n  kbOctaveCreador = Math.min(7, Math.max(0, kbOctaveCreador + d));\n  document.getElementById('oct-val-creador').textContent = 'C' + kbOctaveCreador;\n  buildKeyboardCreador();\n}\n\nfunction findSlotByKeyCreador(midiNote) {\n  return sampleSlots.find(s => s && midiNote >= s.keyLo && midiNote <= s.keyHi) || null;\n}\n\nfunction playNoteCreador(midiNote) {\n  const slot = findSlotByKeyCreador(midiNote);\n  if (!slot) return;\n  const ctx = getCtxCreador();\n  const noteId = midiNote + '_' + Date.now();\n  const src = ctx.createBufferSource();\n  src.buffer = slot.audioBuf;\n  const _lf = loopFramesCreador(slot);\n  if (_lf) { src.loop = true; src.loopStart = (slot.trimStart + _lf.start) / slot.audioBuf.sampleRate; src.loopEnd = (slot.trimStart + _lf.end) / slot.audioBuf.sampleRate; }\n  src.playbackRate.value = Math.pow(2, (midiNote - slot.rootNote) / 12);\n\n  const gainNode = ctx.createGain();\n  gainNode.gain.value = 1.0;\n  const dryGain = ctx.createGain();\n  dryGain.gain.value = 1 - REVERB_AMOUNT * 0.5;\n  const wetGain = ctx.createGain();\n  wetGain.gain.value = REVERB_AMOUNT * 0.5;\n  const delayNode = ctx.createDelay(0.5);\n  delayNode.delayTime.value = 0.08 + REVERB_AMOUNT * 0.12;\n  const feedbackNode = ctx.createGain();\n  feedbackNode.gain.value = 0.2 + REVERB_AMOUNT * 0.4;\n\n  src.connect(gainNode);\n  gainNode.connect(dryGain);\n  dryGain.connect(ctx.destination);\n  if (REVERB_AMOUNT > 0.01) {\n    gainNode.connect(delayNode);\n    delayNode.connect(wetGain);\n    wetGain.connect(ctx.destination);\n    delayNode.connect(feedbackNode);\n    feedbackNode.connect(delayNode);\n  }\n\n  activeNotesCreador.set(noteId, { source: src, gain: gainNode, dryGain, wetGain, midiNote });\n  const offsetSec = slot.trimStart / slot.audioBuf.sampleRate;\n  const durSec = (slot.trimEnd - slot.trimStart) / slot.audioBuf.sampleRate;\n  try { if (_lf) src.start(0, offsetSec); else src.start(0, offsetSec, durSec); } catch (e) { src.start(0); }\n}\n\nfunction stopNoteCreador(midiNote) {\n  const ctx = getCtxCreador();\n  const now = ctx.currentTime;\n  const toDelete = [];\n  for (const [id, data] of activeNotesCreador) {\n    if (data.midiNote === midiNote) {\n      const rel = NOTE_RELEASE;\n      data.gain.gain.cancelScheduledValues(now);\n      data.gain.gain.setValueAtTime(data.gain.gain.value, now);\n      data.gain.gain.exponentialRampToValueAtTime(0.001, now + rel);\n      data.dryGain.gain.cancelScheduledValues(now);\n      data.dryGain.gain.setValueAtTime(data.dryGain.gain.value, now);\n      data.dryGain.gain.exponentialRampToValueAtTime(0.001, now + rel);\n      if (data.wetGain) {\n        data.wetGain.gain.cancelScheduledValues(now);\n        data.wetGain.gain.setValueAtTime(data.wetGain.gain.value, now);\n        data.wetGain.gain.exponentialRampToValueAtTime(0.001, now + rel);\n      }\n      try { data.source.stop(now + rel + 0.05); } catch (e) {}\n      toDelete.push(id);\n    }\n  }\n  for (const id of toDelete) activeNotesCreador.delete(id);\n}\n\nfunction stopAllNotesCreador() {\n  const ctx = getCtxCreador();\n  const now = ctx.currentTime;\n  for (const data of activeNotesCreador.values()) {\n    try {\n      data.gain.gain.setValueAtTime(0, now);\n      data.dryGain.gain.setValueAtTime(0, now);\n      if (data.wetGain) data.wetGain.gain.setValueAtTime(0, now);\n      data.source.stop(now + 0.01);\n    } catch (e) {}\n  }\n  activeNotesCreador.clear();\n}\n\n// ---- Exportar el banco de samples como SF2 Mono / KMP Mono ----\n// Loop del slot en muestras del buffer RECORTADO (fin exclusivo). El WAV puede venir a otra frecuencia que el contexto\n// (decodeAudioData lo remuestrea), por eso se escala; y se descuenta el recorte del inicio.\nfunction loopFramesCreador(slot) {\n  if (!slot || !slot.hasLoop || slot.loopStart == null || slot.loopEnd == null) return null;\n  const k = slot.audioBuf.sampleRate / (slot.sampleRate || slot.audioBuf.sampleRate);\n  const len = Math.max(1, slot.trimEnd - slot.trimStart);\n  let a = Math.round(slot.loopStart * k) - slot.trimStart;\n  let b = Math.round((slot.loopEnd + 1) * k) - slot.trimStart;\n  a = Math.max(0, a); b = Math.min(len, b);\n  if (b - a < 2) return null;\n  return { start: a, end: b };\n}\nfunction trimmedMonoBufferCreador(ctx, slot) {\n  const src = slot.audioBuf.getChannelData(0);\n  const len = Math.max(1, slot.trimEnd - slot.trimStart);\n  const buf = ctx.createBuffer(1, len, slot.audioBuf.sampleRate);\n  const out = buf.getChannelData(0);\n  for (let i = 0; i < len; i++) out[i] = src[slot.trimStart + i] || 0;\n  return buf;\n}\n\nfunction buildZonesCreador(ctx) {\n  return sampleSlots\n    .map((s, i) => s ? { s, i } : null)\n    .filter(x => x)\n    .sort((a, b) => a.s.keyLo - b.s.keyLo)\n    .map(({ s }) => ({\n      keyLo: s.keyLo,\n      keyHi: s.keyHi,\n      rootNote: s.rootNote,\n      audioBuf: trimmedMonoBufferCreador(ctx, s),\n      loop: loopFramesCreador(s)\n    }));\n}\n\nfunction exportSF2MonoCreador() {\n  const ctx = getCtxCreador();\n  const zones = buildZonesCreador(ctx);\n  if (!zones.length) { showToast('No hay muestras en el banco'); return; }\n  const sf2Bytes = buildSF2MonoBanco([{ name: 'CREADOR', zones }], 'Creador_Samples');\n  const blob = new Blob([sf2Bytes], { type: 'application/octet-stream' });\n  const url = URL.createObjectURL(blob);\n  const a = document.createElement('a');\n  a.href = url; a.download = 'Creador_Samples_mono.sf2';\n  document.body.appendChild(a); a.click(); document.body.removeChild(a);\n  URL.revokeObjectURL(url);\n  showToast('✅ SF2 Mono exportado');\n}\n\n// ================================================================\n// ESCRITOR de monolito NKI real (Kontakt 5-7: audio embebido en 1 solo archivo)\n// Construido a mano a partir de lo descifrado leyendo archivos reales.\n// EXPERIMENTAL: nadie (ni ConvertWithMoss) escribe este formato, solo lo lee;\n// este monolito se verificó release-trip contra el lector propio, pero no\n// contra Kontakt real. Si no abre, avisa el error exacto para ajustarlo.\n// ================================================================\nclass BWNki {\n  constructor() { this.parts = []; this.len = 0; }\n  push(u8) { this.parts.push(u8); this.len += u8.length; }\n  u8(v) { this.push(new Uint8Array([v & 0xFF])); }\n  u16(v) { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, v, true); this.push(b); }\n  u32(v) { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, v >>> 0, true); this.push(b); }\n  u64(v) { const b = new Uint8Array(8); new DataView(b.buffer).setBigUint64(0, BigInt(Math.round(v)), true); this.push(b); }\n  f32(v) { const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, v, true); this.push(b); }\n  ascii(s, len) { const b = new Uint8Array(len); for (let i=0;i<Math.min(s.length,len);i++) b[i]=s.charCodeAt(i); this.push(b); }\n  utf16(s) { const b = new Uint8Array(s.length*2); const dv = new DataView(b.buffer); for (let i=0;i<s.length;i++) dv.setUint16(i*2, s.charCodeAt(i), true); this.push(b); }\n  raw(u8) { this.push(u8 instanceof Uint8Array ? u8 : new Uint8Array(u8)); }\n  zeros(n) { this.push(new Uint8Array(n)); }\n  bytes() { const out = new Uint8Array(this.len); let o=0; for (const p of this.parts) { out.set(p,o); o+=p.length; } return out; }\n}\n\nfunction writeStructuredNKI(version, publicData, children) {\n  children = children || new Uint8Array(0);\n  const w = new BWNki();\n  w.u8(1); w.u16(version);\n  w.u32(0); // privateDataSize\n  w.u32(publicData.length); w.raw(publicData);\n  w.u32(children.length); w.raw(children);\n  return w.bytes();\n}\n\nfunction writeChunkNKI(id, payload) {\n  const w = new BWNki(); w.u16(id); w.u32(payload.length); w.raw(payload);\n  return w.bytes();\n}\n\nfunction writeZonePublicNKI(z, filenameId) {\n  const w = new BWNki();\n  w.u32(0); w.u32(z.numFrames); w.u32(0);\n  w.u16(1); w.u16(127);\n  w.u16(z.keyLo); w.u16(z.keyHi);\n  w.u16(0); w.u16(0); w.u16(0); w.u16(0);\n  w.u16(z.rootNote);\n  w.f32(1.0); w.f32(0.5); w.f32(1.0);\n  w.u32(filenameId); w.u32(16); w.u32(z.sampleRate); w.u8(1); w.u32(z.numFrames);\n  return w.bytes();\n}\n\nfunction writeZoneListNKI(zones) {\n  const w = new BWNki();\n  w.u32(zones.length);\n  zones.forEach((z, i) => { w.u32(i); w.raw(writeStructuredNKI(0x93, writeZonePublicNKI(z, i))); });\n  return writeChunkNKI(0x34, w.bytes());\n}\n\nfunction writeGroupListNKI(n) {\n  const w = new BWNki();\n  w.u32(n);\n  for (let i=0;i<n;i++) w.raw(writeStructuredNKI(0x93, new Uint8Array(0)));\n  return writeChunkNKI(0x33, w.bytes());\n}\n\nfunction writePresetChunkDataPayloadNKI(presetData) {\n  const w = new BWNki();\n  w.u32(1); w.u32(0); w.u32(1); w.u32(presetData.length); w.u32(0);\n  w.raw(presetData);\n  w.u32(0); w.u32(0);\n  return w.bytes();\n}\n\nfunction writeDataChunkBlockNKI(domain, ctype, version, nextBlock, payload) {\n  const inner = new BWNki();\n  inner.ascii(domain,4); inner.u32(ctype); inner.u32(version);\n  if (nextBlock) inner.raw(nextBlock);\n  inner.raw(payload);\n  const body = inner.bytes();\n  const w = new BWNki(); w.u64(8 + body.length); w.raw(body);\n  return w.bytes();\n}\n\n// zones: [{audioBuf, keyLo, keyHi, rootNote}]\n// ================================================================\n// ESCRITOR del NKI (Kontakt 5-7 real): arbol NIContainer, verificado\n// byte a byte contra archivos reales que SI abren en Kontakt 7.\n// Entrega un ZIP con el .nki + carpeta \"<Nombre> Samples/\".\n// ================================================================\nfunction hexToBytesNKI(hex) {\n  const arr = new Uint8Array(hex.length / 2);\n  for (let i = 0; i < arr.length; i++) arr[i] = parseInt(hex.substr(i * 2, 2), 16);\n  return arr;\n}\n\nconst TPL_ROOT_118 = hexToBytesNKI('010000000e7010000000000001000000010000000000000000000000000000000300000030003000300000000000000000000000000000000000');\n\nconst TPL_ROOT_106 = hexToBytesNKI('0100000001000000010000000000000000000000000000000d626585');\n\nconst TPL_KIN_3 = hexToBytesNKI('0000');\n\nconst TPL_KIN_101 = hexToBytesNKI('010000000002000000010000000800000037002e0030002e00310031002e003000');\n\nconst TPL_KIN_106 = hexToBytesNKI('0100000002000000');\n\nconst TPL_SOUNDINFO_TAIL = hexToBytesNKI('00000000000000000000000000000000ffffffffffffffff00000000000000000000000000000000010000000100000001000000070000004b006f006e00740061006b00740001000000110000004b006f006e00740061006b00740049006e0073007400720075006d0065006e0074000000000007000000070000005c00400063006f006c006f007200010000003000110000005c004000640065007600690063006500740079007000650066006c006100670073000100000031000b0000005c00400073006f0075006e0064007400790070006500010000003700070000005c004000740065006d0070006f00010000003000060000005c0040007600650072006c000600000031002e0037002e0031003400060000005c0040007600650072006d000600000031002e0037002e0031003400070000005c00400076006900730069006200010000003000');\n\nconst TPL_CONTROLLER = hexToBytesNKI('010000000100000000000000');\n\nconst TPL_ENCRYPTION_HDR = hexToBytesNKI('0100000000');\n\nconst TPL_BNI_HEADER = hexToBytesNKI('1290a87f0000000010011a6337ea0100ff0b0007376e6f4b7053a36a000000000600010001001aff43000000000000000007000000001c0000004b6f6e74616b7432000000286e756c6c29000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020000000c6082f8717677e7c2aabb0931012ff00000000008180087c000000000000000000000000000000000000000000000000000000000000000000000000');\n\nconst TERM_PAYLOAD_NKI = new Uint8Array([1, 0, 0, 0]);\n\nfunction buildSoundInfoPayloadNKI(name) {\n  const w = new BWNki();\n  w.u32(1); w.u32(2); w.u32(1); w.u32(0);\n  w.u32(name.length); w.utf16(name);\n  w.raw(TPL_SOUNDINFO_TAIL);\n  return w.bytes();\n}\n\nfunction writeChildEntryNKI(childIndex, domain, type, itemBlock) {\n  const w = new BWNki();\n  w.u32(childIndex); w.ascii(domain, 4); w.u32(type); w.raw(itemBlock);\n  return w.bytes();\n}\n\nfunction writeNIItemFullNKI(dataChunkBlock, childEntries) {\n  const inner = new BWNki();\n  inner.u32(1); inner.ascii('hsin', 4);\n  inner.u32(1); inner.u32(0);\n  inner.zeros(16);\n  inner.raw(dataChunkBlock);\n  inner.u32(1); inner.u32(childEntries.length);\n  childEntries.forEach(c => inner.raw(c));\n  const body = inner.bytes();\n  const w = new BWNki(); w.u64(8 + body.length); w.raw(body);\n  return w.bytes();\n}\n\nfunction writeFilesSectionRealNKI(w, names, folder) {\n  w.u32(names.length);\n  names.forEach(n => {\n    if (folder) {\n      w.u32(2);\n      w.u8(2); w.u32((folder + ' Samples').length); w.utf16(folder + ' Samples');\n      w.u8(4); w.u32(n.length); w.utf16(n);\n    } else {\n      w.u32(1); w.u8(4); w.u32(n.length); w.utf16(n);\n    }\n  });\n}\n\nfunction writeFilenameListExRealNKI(instName, names) {\n  const w = new BWNki();\n  w.u16(2);\n  writeFilesSectionRealNKI(w, []);\n  writeFilesSectionRealNKI(w, names, instName);\n  return writeChunkNKI(0x4B, w.bytes());\n}\n\nfunction buildRealNkiTree(instName, zones) {\n  const names = zones.map((z, i) => instName + ' ' + String(i).padStart(3, '0') + '.wav');\n  const zonesMeta = zones.map(z => ({\n    keyLo: z.keyLo, keyHi: z.keyHi, rootNote: z.rootNote,\n    numFrames: z.audioBuf.length, sampleRate: Math.round(z.audioBuf.sampleRate)\n  }));\n  const filenameListChunk = writeFilenameListExRealNKI(instName, names);\n  const programW = new BWNki();\n  programW.raw(writeGroupListNKI(1));\n  programW.raw(writeZoneListNKI(zonesMeta));\n  programW.raw(filenameListChunk);\n  const programStructured = writeStructuredNKI(0x93, new Uint8Array(0), programW.bytes());\n  const programChunk = writeChunkNKI(0x28, programStructured);\n  const presetPayload = writePresetChunkDataPayloadNKI(programChunk);\n  const presetTerm = writeDataChunkBlockNKI('DSIN', 1, 1, null, TERM_PAYLOAD_NKI);\n  const presetChain = writeDataChunkBlockNKI('DSIN', 109, 1, presetTerm, presetPayload);\n  const presetItem = writeNIItemFullNKI(presetChain, []);\n  const subtreeW = new BWNki();\n  subtreeW.u32(1); subtreeW.u8(0); subtreeW.raw(presetItem);\n\n  const encTerm = writeDataChunkBlockNKI('DSIN', 1, 1, null, TERM_PAYLOAD_NKI);\n  const subTreeBlock = writeDataChunkBlockNKI('DSIN', 115, 1, encTerm, subtreeW.bytes());\n  const encChain = writeDataChunkBlockNKI('DSIN', 116, 1, subTreeBlock, TPL_ENCRYPTION_HDR);\n  const encItem = writeNIItemFullNKI(encChain, []);\n\n  const siTerm = writeDataChunkBlockNKI('DSIN', 1, 1, null, TERM_PAYLOAD_NKI);\n  const siChain = writeDataChunkBlockNKI('DSIN', 108, 1, siTerm, buildSoundInfoPayloadNKI(instName));\n  const siItem = writeNIItemFullNKI(siChain, []);\n\n  const caTerm = writeDataChunkBlockNKI('DSIN', 1, 1, null, TERM_PAYLOAD_NKI);\n  const caChain = writeDataChunkBlockNKI('DSIN', 121, 1, caTerm, TPL_CONTROLLER);\n  const caItem = writeNIItemFullNKI(caChain, []);\n\n  const bniTerm = writeDataChunkBlockNKI('DSIN', 1, 1, null, TERM_PAYLOAD_NKI);\n  const bniChain = writeDataChunkBlockNKI('4KIN', 4, 1, bniTerm, TPL_BNI_HEADER);\n  const bniItem = writeNIItemFullNKI(bniChain, []);\n\n  const kinTerm = writeDataChunkBlockNKI('DSIN', 1, 1, null, TERM_PAYLOAD_NKI);\n  const kin106 = writeDataChunkBlockNKI('DSIN', 106, 1, kinTerm, TPL_KIN_106);\n  const kin101 = writeDataChunkBlockNKI('DSIN', 101, 1, kin106, TPL_KIN_101);\n  const kin3 = writeDataChunkBlockNKI('4KIN', 3, 1, kin101, TPL_KIN_3);\n  const kinItem = writeNIItemFullNKI(kin3, [\n    writeChildEntryNKI(0, 'DSIN', 108, siItem),\n    writeChildEntryNKI(2, 'DSIN', 121, caItem),\n    writeChildEntryNKI(1, 'DSIN', 116, encItem),\n    writeChildEntryNKI(1001, '4KIN', 4, bniItem),\n  ]);\n\n  const rootTerm = writeDataChunkBlockNKI('DSIN', 1, 1, null, TERM_PAYLOAD_NKI);\n  const root106 = writeDataChunkBlockNKI('DSIN', 106, 1, rootTerm, TPL_ROOT_106);\n  const root118 = writeDataChunkBlockNKI('DSIN', 118, 1, root106, TPL_ROOT_118);\n  const rootItem = writeNIItemFullNKI(root118, [\n    writeChildEntryNKI(0, '4KIN', 3, kinItem)\n  ]);\n  return { nkiBytes: rootItem, sampleNames: names };\n}\n\nasync function exportNKIRealCreador() {\n  const ctx = getCtxCreador();\n  const zones = buildZonesCreador(ctx);\n  if (!zones.length) { showToast('No hay muestras en el banco'); return; }\n  const instName = 'CREADOR';\n  const { nkiBytes, sampleNames } = buildRealNkiTree(instName, zones);\n  const zip = new JSZip();\n  zip.file(instName + '.nki', nkiBytes);\n  const folder = zip.folder(instName + ' Samples');\n  zones.forEach((z, i) => folder.file(sampleNames[i], buildWAVMono16NKI(z.audioBuf, z.loop, z.rootNote)));\n  const blob = await zip.generateAsync({ type: 'blob' });\n  const url = URL.createObjectURL(blob);\n  const a = document.createElement('a'); a.href = url; a.download = instName + '_NKI_real.zip';\n  document.body.appendChild(a); a.click(); document.body.removeChild(a);\n  URL.revokeObjectURL(url);\n  showToast('✅ NKI real exportado (estructura completa)');\n}\n\nfunction buildWAVMono16NKI(audioBuf, loop, rootNote) {\n  const data = audioBuf.getChannelData(0);\n  const sr = Math.round(audioBuf.sampleRate);\n  const dataSize = data.length * 2;\n  const smplLen = loop ? 68 : 0;\n  const out = new Uint8Array(44 + smplLen + dataSize);\n  const dv = new DataView(out.buffer);\n  const asc = (o,s) => { for (let i=0;i<s.length;i++) out[o+i]=s.charCodeAt(i); };\n  asc(0,'RIFF'); dv.setUint32(4, 36+smplLen+dataSize, true); asc(8,'WAVE');\n  asc(12,'fmt '); dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);\n  dv.setUint32(24,sr,true); dv.setUint32(28,sr*2,true); dv.setUint16(32,2,true); dv.setUint16(34,16,true);\n  let o = 36;\n  if (loop) {   // chunk estandar 'smpl' con 1 loop (fin inclusivo)\n    asc(o,'smpl'); dv.setUint32(o+4,60,true); const q = o+8;\n    dv.setUint32(q+8, Math.round(1e9/sr), true); dv.setUint32(q+12, (rootNote===undefined?60:rootNote) & 0x7F, true);\n    dv.setUint32(q+28, 1, true);\n    dv.setUint32(q+44, loop.start, true); dv.setUint32(q+48, loop.end - 1, true);\n    o += 68;\n  }\n  asc(o,'data'); dv.setUint32(o+4,dataSize,true);\n  for (let i=0;i<data.length;i++) { let s=Math.max(-1,Math.min(1,data[i])); dv.setInt16(o+8+i*2, s<0?s*32768:s*32767, true); }\n  return out;\n}\n\nasync function exportKMPMonoCreador() {\n\n\n  const ctx = getCtxCreador();\n  const zones = buildZonesCreador(ctx);\n  if (!zones.length) { showToast('No hay muestras en el banco'); return; }\n  const prefix = 'CS';\n  const ksfFiles = [], kmpZones = [], ksfFilenames = [];\n  zones.forEach((z, idx) => {\n    const ksfName = prefix + String(idx).padStart(6, '0') + '.KSF';\n    const ksfBytes = buildKSF(ksfName.replace('.KSF', ''), z.audioBuf, idx, z.loop);\n    ksfFiles.push({ filename: ksfName, bytes: ksfBytes });\n    ksfFilenames.push(ksfName);\n    kmpZones.push({ ksfFilename: ksfName, keyLo: z.keyLo, keyHi: z.keyHi, rootNote: z.rootNote });\n  });\n  const kmpBytes = buildKMP('CREADOR', kmpZones, ksfFilenames);\n  const kmpFilename = prefix + '00.KMP';\n  const kmpBlob = new Blob([kmpBytes], { type: 'application/octet-stream' });\n  const kmpUrl = URL.createObjectURL(kmpBlob);\n  const aKmp = document.createElement('a');\n  aKmp.href = kmpUrl; aKmp.download = kmpFilename;\n  document.body.appendChild(aKmp); aKmp.click(); document.body.removeChild(aKmp);\n  URL.revokeObjectURL(kmpUrl);\n  for (const f of ksfFiles) {\n    const blob = new Blob([f.bytes], { type: 'application/octet-stream' });\n    const url = URL.createObjectURL(blob);\n    const a = document.createElement('a');\n    a.href = url; a.download = f.filename;\n    document.body.appendChild(a); a.click(); document.body.removeChild(a);\n    URL.revokeObjectURL(url);\n    await new Promise(r => setTimeout(r, 300));\n  }\n  showToast('✅ KMP + ' + ksfFiles.length + ' KSF exportados');\n}\n// ---- inicio (solo lo del creador de samples) ----\nwindow.addEventListener('load', function() {\n  loadBankFromStorageCreador();\n  renderSlotsCreador();\n  buildKeyboardCreador();\n  updateFooterCreador();\n  updateKbHintCreador();\n});\nwindow.addEventListener('resize', function() { buildKeyboardCreador(); });\n<\/script>\n</body>\n</html>\n";
+</script>
+<script>
+/* Libreria QR (kazuhikoarase/qrcode-generator, MIT) embebida para que funcione sin internet */
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+='\\u0020src="',o+=f.createDataURL(t,r),o+='"',o+='\\u0020width="',o+=n,o+='"',o+='\\u0020height="',o+=n,o+='"',e&&(o+='\\u0020alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(o*r,n*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("\\u53cb");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}(function(){return qrcode});
+</script>
+<script>
+// ===== ACTIVACION: prueba de 24 h + clave por dispositivo (mismo metodo y mismo SECRETO que Convertidor) =====
+(function(){
+  const SECRETO="VMG-2026-Loop-73X9"; /* igual al del generador de claves, app LOOP */ const TRIAL=24*60*60*1000;
+  const $=id=>document.getElementById(id);
+  let cerrado=false;
+
+  function getID(){
+    try{ if(window.AndroidInterface && AndroidInterface.getDeviceId){ let a=AndroidInterface.getDeviceId(); if(a) return String(a).toUpperCase(); } }catch(e){}
+    try{
+      let s=localStorage.getItem('vmg_device_id'); if(s) return s;
+      let id="VMG-"+Math.random().toString(36).substr(2,4).toUpperCase()+"-"+Math.random().toString(36).substr(2,4).toUpperCase();
+      localStorage.setItem('vmg_device_id', id); return id;
+    }catch(e){ return "VMG-"+Math.random().toString(36).substr(2,4).toUpperCase(); }
+  }
+  function getClave(id){ let str=(id+SECRETO).toUpperCase(); let h=0; for(let i=0;i<str.length;i++){ h=(h*31+str.charCodeAt(i))>>>0; } h=(h^(h>>>16))>>>0; return "VMG-"+h.toString(36).toUpperCase().padStart(8,'0').slice(-8)+"-"+(h%9973).toString().padStart(4,'0'); }
+  const ID=getID(); window._VMG_ID=ID;
+
+  function inicioPrueba(){
+    try{ let v=parseInt(localStorage.getItem('vmg_primer_uso')||'0',10); if(v) return v; }catch(e){}
+    let n=Date.now(); try{ localStorage.setItem('vmg_primer_uso', String(n)); }catch(e){} return n;
+  }
+  // 'activada' (clave valida de este dispositivo), 'expirada' (paso 1 dia) o 'prueba'
+  function estado(){
+    try{
+      let l=localStorage.getItem('vmg_licencia'), d=localStorage.getItem('vmg_device_id_verified');
+      if(l && d===ID && l===getClave(ID)) return 'activada';
+    }catch(e){}
+    return (Date.now()-inicioPrueba())>=TRIAL ? 'expirada' : 'prueba';
+  }
+  function aviso(txt, ok){
+    let m=$('lock-msg'); if(!m) return; m.style.color=ok?'#33ff88':'#ff3355'; m.textContent=txt;
+    setTimeout(()=>{ if(m.textContent===txt) m.textContent=''; }, 2500);
+  }
+  function copiarTexto(txt){
+    return new Promise((res,rej)=>{
+      const fb=()=>{ try{ let ta=document.createElement('textarea'); ta.value=txt; ta.style.cssText='position:fixed;opacity:0;top:0'; document.body.appendChild(ta); ta.focus(); ta.select(); let ok=document.execCommand('copy'); document.body.removeChild(ta); ok?res():rej(); }catch(e){ rej(); } };
+      try{ if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(res).catch(fb); } else fb(); }catch(e){ fb(); }
+    });
+  }
+  function mostrarLock(){
+    const ls=$('lock-screen'); if(!ls) return;
+    ls.classList.add('visible');
+    const cb=$('btn-continuar-prueba'); if(cb) cb.style.display=(estado()==='expirada')?'none':'block';
+  }
+  function ocultarLock(){ const ls=$('lock-screen'); if(ls) ls.classList.remove('visible'); }
+  function pintarBanner(){
+    const b=$('trial-banner'); const e=estado();
+    if(e!=='prueba'){ b.classList.remove('visible'); document.body.classList.remove('trial-on'); return; }
+    const rest=TRIAL-(Date.now()-inicioPrueba());
+    const h=Math.floor(rest/3600000), m=Math.floor((rest%3600000)/60000);
+    b.textContent="\u23F3 MODO PRUEBA: Te quedan "+h+"h "+m+"m - Toca aquí para activar";
+    b.classList.add('visible'); document.body.classList.add('trial-on');
+  }
+
+  window.mostrarActivacion=function(){ mostrarLock(); };
+  window.cerrarActivacion=function(){
+    if(estado()==='expirada') return;   // con la prueba vencida no se puede seguir sin clave
+    cerrado=true; ocultarLock(); pintarBanner();
+  };
+  window.copiarID=function(){ copiarTexto(ID).then(()=>aviso('✅ ID copiado',true)).catch(()=>aviso('No se pudo copiar, selecciónalo a mano',false)); };
+  window.pegarClave=function(){
+    try{
+      if(navigator.clipboard && navigator.clipboard.readText){
+        navigator.clipboard.readText().then(t=>{ if(t){ $('license-input').value=t.trim().toUpperCase(); aviso('✅ Clave pegada',true); } }).catch(()=>aviso('Mantén presionado el campo y pega a mano',false));
+      } else aviso('Mantén presionado el campo y pega a mano',false);
+    }catch(e){ aviso('Mantén presionado el campo y pega a mano',false); }
+  };
+  window.activar=function(){
+    const inp=($('license-input').value||'').trim().toUpperCase();
+    if(inp===getClave(ID)){
+      try{ localStorage.setItem('vmg_licencia', inp); localStorage.setItem('vmg_device_id_verified', ID); }catch(e){}
+      aviso('✅ Activada! Gracias',true);
+      setTimeout(()=>{ ocultarLock(); pintarBanner(); },700);
+    } else aviso('❌ Clave incorrecta para '+ID,false);
+  };
+
+  function arrancar(){
+    const d=$('device-id-display'); if(d) d.textContent=ID;
+    try{ const c=$('qr-id-container'); if(c && typeof qrcode!=='undefined'){ const q=qrcode(0,'M'); q.addData(ID); q.make(); c.innerHTML=q.createSvgTag({cellSize:4,margin:2}); } }catch(e){}
+    const e=estado();
+    if(e==='activada'){ ocultarLock(); pintarBanner(); return; }
+    if(e==='expirada'){ pintarBanner(); mostrarLock(); }
+    else { pintarBanner(); if(!cerrado) mostrarLock(); }
+    setInterval(()=>{ pintarBanner(); if(estado()==='expirada') mostrarLock(); }, 30000);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', arrancar); else arrancar();
+})();
+</script>
+</body>
+</html>

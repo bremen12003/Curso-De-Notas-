@@ -1,0 +1,9 @@
+{
+  "appId": "com.versatilidad.loop",
+  "appName": "Creador Loop",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true
+  }
+}
